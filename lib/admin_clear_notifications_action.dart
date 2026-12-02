@@ -20,12 +20,19 @@ class AdminClearNotificationsAction extends StatelessWidget {
     builder: (context, snapshot) {
       // Jamais de bouton pendant la vérification, en cas d'erreur ou
       // lorsque le médecin n'est pas administrateur.
-      if (snapshot.data != true) return const SizedBox.shrink();
+      if (snapshot.connectionState != ConnectionState.done ||
+          snapshot.hasError || snapshot.data != true) return const SizedBox.shrink();
       return TextButton.icon(
         key: const Key('clear_all_notifications'),
         onPressed: busy ? null : onClear,
+        style: TextButton.styleFrom(
+          backgroundColor: Theme.of(context).colorScheme.errorContainer,
+          foregroundColor: Theme.of(context).colorScheme.onErrorContainer,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        ),
         icon: const Icon(Icons.delete_sweep_outlined, size: 20),
-        label: const Text('Tout effacer'),
+        label: const Text('Supprimer toutes les notifications',
+            textAlign: TextAlign.center),
       );
     },
   );
