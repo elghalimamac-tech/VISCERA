@@ -51,7 +51,7 @@ class NotificationCenterService {
     if (id == null) return false;
     final profile = await _client.from('doctor_profiles')
         .select('is_admin,approval_status')
-        .eq('user_id', id).eq('hospital_id','huim6')
+        .eq('user_id', id)
         .maybeSingle();
     return profile?['is_admin'] == true &&
         profile?['approval_status'] == 'approved';
