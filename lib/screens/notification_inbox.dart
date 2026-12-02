@@ -25,9 +25,10 @@ class _NotificationInboxPageState extends State<NotificationInboxPage> {
     _canClearAll = _service.canClearAll();
   }
 
-  void _refresh() {
+  void _refresh({bool checkPermission = false}) {
     if (!mounted) return;
     setState(() {
+      if (checkPermission) _canClearAll = _service.canClearAll();
       _items = _service.fetch(limit: _limit, unreadOnly: _unreadOnly);
     });
   }
@@ -62,7 +63,7 @@ class _NotificationInboxPageState extends State<NotificationInboxPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Administrateur · Effacer toutes mes notifications ?'),
+        title: const Text('Supprimer toutes mes notifications ?'),
         content: const Text(
           'Les notifications seront retirées de votre centre sur tous vos '
           'appareils. Cette action ne peut pas être annulée. '
@@ -76,7 +77,7 @@ class _NotificationInboxPageState extends State<NotificationInboxPage> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Tout effacer'),
+            child: const Text('Supprimer'),
           ),
         ],
       ),
@@ -129,7 +130,7 @@ class _NotificationInboxPageState extends State<NotificationInboxPage> {
       actions: [
         IconButton(
           tooltip: 'Actualiser les notifications',
-          onPressed: _busy ? null : _refresh,
+          onPressed: _busy ? null : () => _refresh(checkPermission: true),
           icon: const Icon(Icons.refresh_rounded),
         ),
       ],
@@ -171,12 +172,18 @@ class _NotificationInboxPageState extends State<NotificationInboxPage> {
                     ],
                   ),
                 ),
-                AdminClearNotificationsAction(
-                  permission: _canClearAll,
-                  busy: _busy,
-                  onClear: _clearAll,
-                ),
               ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: SizedBox(
+              width: double.infinity,
+              child: AdminClearNotificationsAction(
+                permission: _canClearAll,
+                busy: _busy,
+                onClear: _clearAll,
+              ),
             ),
           ),
           if (_busy) const LinearProgressIndicator(minHeight: 2),
@@ -195,7 +202,7 @@ class _NotificationInboxPageState extends State<NotificationInboxPage> {
                               'Vérifiez votre connexion.'),
                           const SizedBox(height: 12),
                           OutlinedButton(
-                            onPressed: _refresh,
+                            onPressed: () => _refresh(checkPermission: true),
                             child: const Text('Réessayer'),
                           ),
                         ],
