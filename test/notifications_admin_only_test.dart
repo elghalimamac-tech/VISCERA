@@ -49,6 +49,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.byKey(actionKey), findsOneWidget);
+    expect(find.text('Supprimer toutes les notifications'), findsOneWidget);
     await tester.tap(find.byKey(actionKey));
     expect(calls, 1);
   });
