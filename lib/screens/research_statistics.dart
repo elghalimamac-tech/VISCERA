@@ -47,7 +47,7 @@ class _ResearchStatisticsPageState extends State<ResearchStatisticsPage> {
     setState((){_busy=true;_error=false;});
     try{
       final deaths=await PatientDeathService().dates();
-      final cro=await OperativeReportDraftStore('huim6').load();
+      final cro=await OperativeReportDraftStore('huim6',shared:true).load();
       final unique={for(final p in appStore.patients)if((p.fromBlocProgram||p.fromManualAdmission)&&!p.isOmitted)p.id:p};
       final patients=unique.values.map((p){
         final death=deaths[p.id];
@@ -55,7 +55,7 @@ class _ResearchStatisticsPageState extends State<ResearchStatisticsPage> {
           'Intervention':_known(p.standardizedSurgeryType),
           'ASA':_known(p.asaClass),
           'Âge':_ageGroup(p.age),
-          'Issue':death!=null?'Décès déclaré':'Issue non documentée',
+          'Issue':death!=null?'Décès déclaré':'Vivant (par défaut)',
           'Date':_date(p.operativeAt),
           'Voie d’abord':missing,
           'Contexte':missing,
@@ -69,7 +69,7 @@ class _ResearchStatisticsPageState extends State<ResearchStatisticsPage> {
           'Voie d’abord':_known(ans['Voie d’abord']),
           'Contexte':_known(ans['Contexte']),
           'Âge':missing,
-          'Issue':'Issue non documentée',
+          'Issue':deaths.containsKey(r['patient_ref'])?'Décès déclaré':'Vivant (par défaut)',
           'Date':_date(DateTime.tryParse(ans['Date opératoire']??'')),
         };
       }).toList();
@@ -96,7 +96,7 @@ class _ResearchStatisticsPageState extends State<ResearchStatisticsPage> {
     for(final r in _filtered){final key=r[_group]??missing;counts.update(key,(n)=>n+1,ifAbsent:()=>1);}
     return Map.fromEntries(counts.entries.toList()..sort((a,b)=>b.value.compareTo(a.value)));
   }
-  String get _caption=>'Source : $_source. N = ${_filtered.length}/${_all.length}. Période : ${_period==null?"Toutes":_date(_period!.start)+" au "+_date(_period!.end)}. Intervention : $_procedure. ASA : $_asa. Âge : $_age. Issue : $_outcome. Voie : $_approach. Dossiers chargés uniquement ; dates du programme non assimilées à un acte réalisé ; issues inconnues incluses dans N.';
+  String get _caption=>'Source : $_source. N = ${_filtered.length}/${_all.length}. Période : ${_period==null?"Toutes":_date(_period!.start)+" au "+_date(_period!.end)}. Intervention : $_procedure. ASA : $_asa. Âge : $_age. Issue : $_outcome. Voie : $_approach. Dossiers chargés uniquement ; dates du programme non assimilées à un acte réalisé ; « Vivant » par défaut = décès non signalé ; ne constitue pas une preuve de survie ni un suivi exhaustif.';
   List<List<String>> get _rows=>[[_group,'Effectif','Pourcentage'],..._counts.entries.map((e)=>[e.key,e.value.toString(),(100*e.value/_filtered.length).toStringAsFixed(1)])];
   Future<void> _export(String type) async {
     if(_exporting||_lost||_filtered.isEmpty)return;
@@ -123,13 +123,14 @@ class _ResearchStatisticsPageState extends State<ResearchStatisticsPage> {
   @override Widget build(BuildContext context){
     final n=_filtered.length;
     final deaths=_filtered.where((r)=>r['Issue']=='Décès déclaré').length;
-    return Scaffold(appBar:AppBar(title:const Text('Recherche et statistiques')),body:_lost?const Center(child:Text('Session terminée')):ListView(padding:const EdgeInsets.all(16),children:[
+    return Scaffold(appBar:AppBar(title:const Text('Recherche et statistiques')),body:SafeArea(top:false,child:_lost?const Center(child:Text('Session terminée')):ListView(padding:const EdgeInsets.fromLTRB(16,16,16,32),children:[
       const Text('Cohortes et tableaux scientifiques',style:TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
-      const Text('Analyse descriptive. Les dossiers du programme peuvent inclure des interventions non réalisées. Les CRO privés correspondent uniquement à votre compte.'),
+      const Text('Analyse descriptive. Les dossiers du programme peuvent inclure des interventions non réalisées. Les CRO du service sont liés aux dossiers et partagés entre médecins autorisés.'),
       if(_busy)const LinearProgressIndicator(),
       if(_error)ListTile(title:const Text('Données non actualisées'),trailing:TextButton(onPressed:_load,child:const Text('Réessayer'))),
       if(!_busy&&!_error)...[
-        _filter('Source',_source,['Dossiers patients','Mes CRO'],(v){_source=v;_reset();_group='Intervention';}),
+        Card(child:ExpansionTile(key:const PageStorageKey('research-filters'),initiallyExpanded:true,title:const Text('Filtres de recherche',style:TextStyle(fontWeight:FontWeight.bold)),childrenPadding:const EdgeInsets.fromLTRB(12,0,12,12),children:[
+        _filter('Source',_source,['Dossiers patients','CRO du service'],(v){_source=v;_reset();_group='Intervention';}),
         _filter('Intervention',_procedure,_options('Intervention'),(v)=>_procedure=v),
         _filter('ASA',_asa,_options('ASA'),(v)=>_asa=v),
         if(_source=='Dossiers patients')...[
@@ -143,19 +144,26 @@ class _ResearchStatisticsPageState extends State<ResearchStatisticsPage> {
           }),
           TextButton(onPressed:()=>setState(_reset),child:const Text('Réinitialiser')),
         ]),
+        ])),
+        const SizedBox(height:12),
         Text('$n / ${_all.length} dossiers sélectionnés',style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
-        if(_source=='Dossiers patients')Text('$deaths décès déclarés ; ${n-deaths} issues non documentées. Aucun taux de mortalité fiable sans suivi complet.'),
+        Text('$deaths décès déclarés · ${n-deaths} vivants par défaut. Le statut par défaut signifie uniquement qu’aucun décès n’a été signalé.'),
         _filter('Ventilation par',_group,_source=='Dossiers patients'?['Intervention','ASA','Âge','Issue']:['Intervention','ASA','Voie d’abord','Contexte'],(v)=>_group=v),
         if(n==0)const Text('Aucun dossier correspondant.'),
         for(final e in _counts.entries) Padding(padding:const EdgeInsets.only(bottom:8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text('${e.key} : ${e.value} (${(100*e.value/n).toStringAsFixed(1)} %)'),
           LinearProgressIndicator(value:e.value/n),
         ])),
-        if(n>0) SingleChildScrollView(scrollDirection:Axis.horizontal,child:DataTable(columns:_rows.first.map((c)=>DataColumn(label:Text(c))).toList(),rows:_rows.skip(1).map((r)=>DataRow(cells:r.map((c)=>DataCell(Text(c))).toList())).toList())),
-        if(n>0)Wrap(spacing:8,runSpacing:8,children:[for(final type in ['pdf','xlsx','docx'])OutlinedButton.icon(icon:const Icon(Icons.download_outlined),onPressed:_exporting?null:()=>_export(type),label:Text(type.toUpperCase()))]),
+        if(n>0) Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          const Text('Tableau des résultats',style:TextStyle(fontWeight:FontWeight.bold,fontSize:16)),const SizedBox(height:10),
+          Table(columnWidths:const {0:FlexColumnWidth(3),1:FlexColumnWidth(1),2:FlexColumnWidth(1.3)},defaultVerticalAlignment:TableCellVerticalAlignment.middle,border:TableBorder(horizontalInside:BorderSide(color:Theme.of(context).dividerColor)),children:[
+            for(final row in _rows)TableRow(children:[for(int i=0;i<row.length;i++)Padding(padding:const EdgeInsets.symmetric(vertical:10,horizontal:4),child:Text(row[i]+(i==2&&row!=_rows.first&&num.tryParse(row[i])!=null?' %':''),textAlign:i==0?TextAlign.start:TextAlign.end,style:TextStyle(fontSize:12,fontWeight:num.tryParse(row[1])==null?FontWeight.bold:FontWeight.normal)))])
+          ]),
+        ]))),
+        if(n>0) Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Exporter le tableau',style:TextStyle(fontWeight:FontWeight.bold)),const SizedBox(height:8),Wrap(spacing:8,runSpacing:8,children:[for(final type in ['pdf','xlsx','docx'])OutlinedButton.icon(icon:const Icon(Icons.download_outlined),onPressed:_exporting?null:()=>_export(type),label:Text(type.toUpperCase()))])]))),
         if(_exporting)const LinearProgressIndicator(),
-        const SizedBox(height:20),Text(_caption,style:const TextStyle(fontSize:12)),
+        const SizedBox(height:12),Card(child:Padding(padding:const EdgeInsets.all(12),child:Text(_caption,style:const TextStyle(fontSize:12)))),
       ],
-    ]));
+    ])));
   }
 }
