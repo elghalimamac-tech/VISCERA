@@ -22,7 +22,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390,780));
     addTearDown(()=>tester.binding.setSurfaceSize(null));
     final patient=examplePatient();
-    await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient)));
+    await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient,initialSection:'Tout le dossier')));
     final open=find.byKey(const Key('open-clinical-score-forms'));
     expect(open,findsOneWidget);
     await Scrollable.ensureVisible(tester.element(open),
@@ -42,7 +42,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390,780));
     addTearDown(()=>tester.binding.setSurfaceSize(null));
     final patient=examplePatient();
-    await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient)));
+    await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient,initialSection:'Tout le dossier')));
     final transfer=find.byKey(const Key('transfer-patient-service'));
     // L'accès à l'assistant clinique prend maintenant plus de place.
     // Faire défiler la liste avant de chercher le transfert hors écran.
