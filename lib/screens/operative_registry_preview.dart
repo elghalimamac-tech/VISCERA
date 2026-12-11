@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter/services.dart';
 import '../theme.dart';
 import 'package:share_plus/share_plus.dart';
@@ -86,14 +88,37 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
   final List<Map<String, dynamic>> _remoteRows = [];
   bool _busy = false;
   bool _loadFailed = false;
+  StreamSubscription<AuthState>? _authSubscription;
+  String? _sessionUser;
+  bool _sessionLost = false;
   @override
-  void initState() { super.initState(); if (_connected) _loadRemote(); }
+  void initState() {
+    super.initState();
+    if (_connected) {
+      final auth = Supabase.instance.client.auth;
+      _sessionUser = auth.currentUser?.id;
+      _sessionLost = _sessionUser == null || auth.currentSession == null;
+      _authSubscription = auth.onAuthStateChange.listen((state) {
+        if (!mounted) return;
+        if (state.session?.user.id != _sessionUser || state.session == null) {
+          setState(() {
+            _sessionLost = true;
+            _values.clear(); _records.clear(); _remoteRows.clear();
+            _recordIndex = null;
+          });
+        }
+      });
+      if (!_sessionLost) _loadRemote();
+    }
+  }
+  @override
+  void dispose() { _authSubscription?.cancel(); super.dispose(); }
   Future<void> _loadRemote() async {
     setState(() { _busy = true; _loadFailed = false; });
     try {
       final rows = await _remote!.load();
       final answers = rows.map((r) => Map<String, String>.from(r['answers'] as Map)).toList();
-      if (!mounted) return;
+      if (!mounted || _sessionLost) return;
       setState(() { _records..clear()..addAll(answers); _remoteRows..clear()..addAll(rows); _recordIndex = null; });
     } catch (_) { if (mounted) setState(() => _loadFailed = true); }
     finally { if (mounted) setState(() => _busy = false); }
@@ -210,7 +235,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
           content: Text('Compléter les champs requis, les précisions « Autre » et vérifier les pertes sanguines.')));
       return;
     }
-    if (_busy || _loadFailed) return;
+    if (_busy || _loadFailed || _sessionLost) return;
     final snapshot = Map<String, String>.from(_values);
     Map<String, dynamic>? saved;
     if (_connected) {
@@ -223,7 +248,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enregistrement non confirmé. Vérifiez la connexion ou la version du brouillon.')));
         return;
       } finally { if (mounted) setState(() => _busy = false); }
-      if (!mounted) return;
+      if (!mounted || _sessionLost) return;
     }
     setState(() {
       if (_recordIndex == null) {
@@ -245,7 +270,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
         actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Partager'))],
       ));
-      if (accepted != true || !mounted) return;
+      if (accepted != true || !mounted || _sessionLost) return;
     }
     try {
       final box = context.findRenderObject();
@@ -269,6 +294,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
 
   @override
   Widget build(BuildContext context) {
+    if (_sessionLost) return Scaffold(appBar: AppBar(title: const Text('Comptes rendus opératoires')), body: const Center(child: Text('Session terminée. Reconnectez-vous.')));
     final names = _sections.keys.toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Comptes rendus opératoires')),
