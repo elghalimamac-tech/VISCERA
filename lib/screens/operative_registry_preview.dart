@@ -371,7 +371,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
             const SizedBox(height: 12),
             Card(child: Padding(padding: const EdgeInsets.all(18), child: SelectableText(_report))),
           ] else ...[
-            Text(_connected ? 'Mes CRO enregistrés' : 'Activité de démonstration', style: Theme.of(context).textTheme.titleLarge),
+            Text(_connected ? 'CRO du patient enregistrés' : 'Activité de démonstration', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 10),
             Wrap(spacing: 10, runSpacing: 10, children: [
               _metric('Interventions', _records.length),
@@ -384,10 +384,10 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
                 title: Text(entry.value['Intervention'] ?? 'Non renseigné'),
                 subtitle: Text(_connected ? '${entry.value['Identité / référence patient'] ?? 'Patient non renseigné'} · ${entry.value['Voie d’abord']}' : 'Cas fictif ${entry.key + 1} · ${entry.value['Voie d’abord']}'),
                 trailing: IconButton(icon: const Icon(Icons.visibility_outlined),
-                  tooltip: 'Consulter le projet',
+                  tooltip: 'Consulter ou modifier le CRO',
                   onPressed: () => setState(() {
                     _recordIndex = entry.key;
-                    _values..clear()..addAll(entry.value);
+                    _values..clear()..addAll(entry.value); _seedIdentity();
                     _revision++;
                     _view = 1;
                   })),
@@ -397,7 +397,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
             if (!_connected) OutlinedButton.icon(onPressed: _records.isEmpty ? null : () => _copy(_csv),
                 icon: const Icon(Icons.table_chart_outlined), label: const Text('Copier CSV fictif')),
             TextButton(onPressed: () => setState(() {
-              _recordIndex = null; _values.clear(); _revision++; _section = 0; _view = 0;
+              _recordIndex = null; _values.clear(); _seedPatient(); _revision++; _section = 0; _view = 0;
             }), child: Text(_connected ? 'Nouveau CRO' : 'Nouvelle saisie fictive')),
           ],
         ])),
