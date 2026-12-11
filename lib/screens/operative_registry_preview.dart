@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme.dart';
+import 'package:share_plus/share_plus.dart';
+import '../operative_report_store.dart';
 import '../operative_registry_choices.dart';
 
 /// Prototype isolé : aucune lecture ou écriture clinique, aucune donnée réelle.
 class OperativeRegistryPreview extends StatefulWidget {
-  const OperativeRegistryPreview({super.key});
+  const OperativeRegistryPreview({super.key, this.hospitalId});
+  final String? hospitalId;
   @override
   State<OperativeRegistryPreview> createState() => _OperativeRegistryPreviewState();
 }
@@ -78,8 +81,25 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
   int _view = 0;
   int _revision = 0;
   int? _recordIndex;
+  bool get _connected => widget.hospitalId != null;
+  late final OperativeReportDraftStore? _remote = _connected ? OperativeReportDraftStore(widget.hospitalId!) : null;
+  final List<Map<String, dynamic>> _remoteRows = [];
+  bool _busy = false;
+  bool _loadFailed = false;
+  @override
+  void initState() { super.initState(); if (_connected) _loadRemote(); }
+  Future<void> _loadRemote() async {
+    setState(() { _busy = true; _loadFailed = false; });
+    try {
+      final rows = await _remote!.load();
+      final answers = rows.map((r) => Map<String, String>.from(r['answers'] as Map)).toList();
+      if (!mounted) return;
+      setState(() { _records..clear()..addAll(answers); _remoteRows..clear()..addAll(rows); _recordIndex = null; });
+    } catch (_) { if (mounted) setState(() => _loadFailed = true); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
   List<String> get _activeSpecific => _templates[_values['Intervention']] ?? const [];
-  List<String> get _mandatory => [..._required, if (_activeSpecific.contains('Latéralité')) 'Latéralité'];
+  List<String> get _mandatory => [..._required, if (_connected) 'Identité / référence patient', if (_activeSpecific.contains('Latéralité')) 'Latéralité'];
   int get _filled => _mandatory.where(_isFilled).length;
   bool _isFilled(String field) {
     final v = _values[field]?.trim() ?? '';
@@ -162,8 +182,9 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
     _view = 0;
   });
   String get _report {
-    final b = StringBuffer('PROJET DE COMPTE RENDU OPÉRATOIRE — NON VALIDÉ\n'
-        'DÉMONSTRATION — PATIENT FICTIF\n');
+    final b = StringBuffer('PROJET DE COMPTE RENDU OPÉRATOIRE — NON VALIDÉ\n');
+    if (_connected) { b.writeln('Établissement : HUIM6'); b.writeln('Patient : ${_value('Identité / référence patient')}'); }
+    else { b.writeln('DÉMONSTRATION — PATIENT FICTIF'); }
     for (final section in _sections.entries) {
       b.writeln('\n${section.key.toUpperCase()}');
       for (final field in section.value) {
@@ -174,7 +195,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
         for (final field in _activeSpecific) { b.writeln('$field : ${_value(field)}'); }
       }
     }
-    b.writeln('\nValidation et signature médicales requises. Ne pas utiliser en clinique.');
+    b.writeln('\nValidation et signature médicales requises. ${_connected ? 'Brouillon non signé.' : 'Ne pas utiliser en clinique.'}');
     return b.toString();
   }
   bool get _lossValid {
@@ -182,27 +203,59 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
     final n = int.tryParse(v);
     return v.isEmpty || (n != null && n >= 0);
   }
-  void _save() {
+  Future<void> _save() async {
     if (_filled != _mandatory.length || !_lossValid || _missingOther) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('Compléter les champs requis, les précisions « Autre » et vérifier les pertes sanguines.')));
       return;
     }
+    if (_busy || _loadFailed) return;
+    final snapshot = Map<String, String>.from(_values);
+    Map<String, dynamic>? saved;
+    if (_connected) {
+      setState(() => _busy = true);
+      try {
+        final old = _recordIndex == null ? null : _remoteRows[_recordIndex!];
+        saved = await _remote!.save(answers: snapshot, report: _report,
+          id: old?['id'] as String?, expectedUpdatedAt: old?['updated_at'] as String?);
+      } catch (_) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enregistrement non confirmé. Vérifiez la connexion ou la version du brouillon.')));
+        return;
+      } finally { if (mounted) setState(() => _busy = false); }
+      if (!mounted) return;
+    }
     setState(() {
-      final snapshot = Map<String, String>.from(_values);
       if (_recordIndex == null) {
+        if (saved != null) _remoteRows.add(saved);
         _records.add(snapshot);
         _recordIndex = _records.length - 1;
       } else {
         _records[_recordIndex!] = snapshot;
+        if (saved != null) _remoteRows[_recordIndex!] = saved;
       }
       _view = 2;
     });
   }
+  Future<void> _shareReport() async {
+    if (_connected) {
+      final accepted = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+        title: const Text('Partager le CRO ?'),
+        content: const Text('Ce brouillon peut contenir des données médicales. Utilisez exclusivement un canal autorisé et vérifiez le destinataire. Le partage ne vaut pas validation médicale.'),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Partager'))],
+      ));
+      if (accepted != true || !mounted) return;
+    }
+    try {
+      final box = context.findRenderObject();
+      await Share.share(_report, subject: 'VISCERA — Projet de CRO',
+        sharePositionOrigin: box is RenderBox ? box.localToGlobal(Offset.zero) & box.size : null);
+    } catch (_) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Partage indisponible. Utilisez un canal autorisé.'))); }
+  }
   void _copy(String text) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Copié. Données fictives uniquement.')));
+        SnackBar(content: Text(_connected ? 'Copié. Respectez la confidentialité.' : 'Copié. Données fictives uniquement.')));
   }
   String _csvCell(String value) {
     final guarded = RegExp(r'^[=+@\-\t\r\n]').hasMatch(value) ? "'$value" : value;
@@ -220,14 +273,17 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
       appBar: AppBar(title: const Text('Registre chirurgical · CRO')),
       body: SafeArea(child: Center(child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 900),
-        child: ListView(padding: const EdgeInsets.all(16), children: [
+        child: AbsorbPointer(absorbing: _busy, child: ListView(padding: const EdgeInsets.all(16), children: [
           const Text('VISCERA / CHIRURGIE VISCÉRALE', style: TextStyle(
               color: VColors.muted, fontWeight: FontWeight.w700, fontSize: 12)),
           const SizedBox(height: 8),
           Text('Une saisie, trois usages', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 8),
-          const Card(child: Padding(padding: EdgeInsets.all(14), child: Text(
-              'MODE DÉMONSTRATION · Ne saisir aucune donnée réelle. Aucun accès à Supabase. Les brouillons et entrées sont perdus en quittant cet écran.'))),
+          Card(child: Padding(padding: const EdgeInsets.all(14), child: Text(_connected
+              ? 'HUIM6 · Brouillons privés synchronisés. Aucun document signé. Ne partager que via un canal autorisé.'
+              : 'MODE DÉMONSTRATION · Ne saisir aucune donnée réelle. Aucun accès à Supabase. Les brouillons et entrées sont perdus en quittant cet écran.'))),
+          if (_busy) const LinearProgressIndicator(),
+          if (_loadFailed) ListTile(title: const Text('Chargement des brouillons impossible'), trailing: TextButton(onPressed: _loadRemote, child: const Text('Réessayer'))),
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final entry in ['Saisie', 'CRO', 'Registre & indicateurs'].asMap().entries)
@@ -238,7 +294,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
           if (_view == 0) ...[
             Row(children: [
               Expanded(child: Text('Complétude : $_filled / ${_mandatory.length} champs requis')),
-              TextButton(onPressed: _example, child: const Text('Exemple fictif')),
+              if (!_connected) TextButton(onPressed: _example, child: const Text('Exemple fictif')),
             ]),
             LinearProgressIndicator(value: _filled / _mandatory.length),
             const SizedBox(height: 16),
@@ -251,6 +307,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
             const SizedBox(height: 14),
             Text(names[_section], style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 12),
+            if (_connected && _section == 0) _field('Identité / référence patient'),
             for (final f in _sections[names[_section]]!)
               if (f != 'Type et site du drainage' || _values['Drainage'] == 'Oui') _field(f),
             if (names[_section] == 'Exploration et geste' && _activeSpecific.isNotEmpty) ...[
@@ -269,15 +326,16 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
             ]),
           ] else if (_view == 1) ...[
             Wrap(spacing: 8, runSpacing: 8, children: [
+              FilledButton.icon(onPressed: _shareReport, icon: const Icon(Icons.share_outlined), label: const Text('Partager le CRO')),
               OutlinedButton.icon(onPressed: () => _copy(_report),
                   icon: const Icon(Icons.copy), label: const Text('Copier le projet')),
-              FilledButton.icon(onPressed: _save, icon: const Icon(Icons.save_outlined),
-                  label: Text(_recordIndex == null ? 'Ajouter au registre fictif' : 'Mettre à jour le cas fictif')),
+              FilledButton.icon(onPressed: _loadFailed ? null : _save, icon: const Icon(Icons.save_outlined),
+                  label: Text(_connected ? 'Enregistrer le brouillon' : (_recordIndex == null ? 'Ajouter au registre fictif' : 'Mettre à jour le cas fictif'))),
             ]),
             const SizedBox(height: 12),
             Card(child: Padding(padding: const EdgeInsets.all(18), child: SelectableText(_report))),
           ] else ...[
-            Text('Activité de démonstration', style: Theme.of(context).textTheme.titleLarge),
+            Text(_connected ? 'Mes CRO enregistrés' : 'Activité de démonstration', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 10),
             Wrap(spacing: 10, runSpacing: 10, children: [
               _metric('Interventions', _records.length),
@@ -288,7 +346,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
             for (final entry in _records.asMap().entries)
               Card(child: ListTile(
                 title: Text(entry.value['Intervention'] ?? 'Non renseigné'),
-                subtitle: Text('Cas fictif ${entry.key + 1} · ${entry.value['Voie d’abord']}'),
+                subtitle: Text(_connected ? '${entry.value['Identité / référence patient'] ?? 'Patient non renseigné'} · ${entry.value['Voie d’abord']}' : 'Cas fictif ${entry.key + 1} · ${entry.value['Voie d’abord']}'),
                 trailing: IconButton(icon: const Icon(Icons.visibility_outlined),
                   tooltip: 'Consulter le projet',
                   onPressed: () => setState(() {
@@ -298,15 +356,15 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
                     _view = 1;
                   })),
               )),
-            if (_records.isEmpty) const Text('Aucun cas fictif enregistré.'),
+            if (_records.isEmpty) Text(_connected ? 'Aucun brouillon enregistré.' : 'Aucun cas fictif enregistré.'),
             const SizedBox(height: 12),
-            OutlinedButton.icon(onPressed: _records.isEmpty ? null : () => _copy(_csv),
+            if (!_connected) OutlinedButton.icon(onPressed: _records.isEmpty ? null : () => _copy(_csv),
                 icon: const Icon(Icons.table_chart_outlined), label: const Text('Copier CSV fictif')),
             TextButton(onPressed: () => setState(() {
               _recordIndex = null; _values.clear(); _revision++; _section = 0; _view = 0;
-            }), child: const Text('Nouvelle saisie fictive')),
+            }), child: Text(_connected ? 'Nouveau CRO' : 'Nouvelle saisie fictive')),
           ],
-        ]),
+        ])),
       ))),
     );
   }
