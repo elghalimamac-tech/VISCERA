@@ -362,6 +362,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
             ]),
           ] else if (_view == 1) ...[
             Wrap(spacing: 8, runSpacing: 8, children: [
+              if(widget.patientRef!=null) OutlinedButton.icon(onPressed:()=>setState((){_view=0;_section=0;}),icon:const Icon(Icons.edit_outlined),label:const Text('Modifier le CRO')),
               FilledButton.icon(onPressed: _shareReport, icon: const Icon(Icons.share_outlined), label: const Text('Partager le CRO')),
               OutlinedButton.icon(onPressed: () => _copy(_report),
                   icon: const Icon(Icons.copy), label: const Text('Copier le projet')),
@@ -382,7 +383,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
             for (final entry in _records.asMap().entries)
               Card(child: ListTile(
                 title: Text(entry.value['Intervention'] ?? 'Non renseigné'),
-                subtitle: Text(_connected ? '${entry.value['Identité / référence patient'] ?? 'Patient non renseigné'} · ${entry.value['Voie d’abord']}' : 'Cas fictif ${entry.key + 1} · ${entry.value['Voie d’abord']}'),
+                subtitle: Text(_connected ? '${entry.value['Date opératoire'] ?? 'Date non renseignée'} · ${entry.value['Voie d’abord'] ?? 'Voie non renseignée'}' : 'Cas fictif ${entry.key + 1} · ${entry.value['Voie d’abord']}'),
                 trailing: IconButton(icon: const Icon(Icons.visibility_outlined),
                   tooltip: 'Consulter ou modifier le CRO',
                   onPressed: () => setState(() {
