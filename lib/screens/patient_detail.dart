@@ -20,6 +20,7 @@ import '../manual_admission_service.dart';
 import '../patient_program_link_candidates.dart';
 import '../specialist_opinions.dart';
 import 'patient_death_panel.dart';
+import 'operative_registry_preview.dart';
 
 class PatientDetailPage extends StatefulWidget {
   const PatientDetailPage({super.key,required this.patient,this.initialSection='Synthèse'});
@@ -135,6 +136,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
                 items:_sections.map((s)=>DropdownMenuItem(value:s,child:Text(s,style:const TextStyle(fontWeight:FontWeight.w700,color:VColors.ink)))).toList(),
                 onChanged:(s){if(s!=null)_selectSection(s);},
               ))),
+              if(_section!='Synthèse') IconButton(key:const Key('patient-section-exit'),tooltip:'Fermer la rubrique et revenir à la synthèse',onPressed:()=>_selectSection('Synthèse'),icon:const Icon(Icons.close_rounded,color:VColors.ink)),
             ])),
         )),
       ),
@@ -172,7 +174,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
         ],
       ):null,
       floatingActionButtonLocation:FloatingActionButtonLocation.endFloat,
-      body:ListView(
+      body:SafeArea(top:false,child:ListView(
         controller:_sectionScroll,
         // Laisser assez d'espace SOUS la dernière action pour qu'elle
         // reste entièrement accessible au-dessus des FAB persistants.
@@ -587,6 +589,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
           ],
           if(_shows('Suivi clinique')) ...[
             SectionHeading('Observations et évolution'),
+            if((p.fromBlocProgram||p.fromManualAdmission)&&(p.isPostOp||p.isArchived)) VCard(child:ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.assignment_outlined,color:VColors.ink),title:const Text('Compte rendu opératoire',style:TextStyle(fontWeight:FontWeight.w800)),subtitle:const Text('Consulter, rédiger, modifier ou partager les CRO du patient'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>OperativeRegistryPreview(hospitalId:'huim6',patientRef:p.id,patientName:p.name,operationDate:p.operativeAt.toIso8601String().substring(0,10)))))),
           const SizedBox(height:10),
           VCard(
             padding:const EdgeInsets.symmetric(horizontal:14,vertical:6),
@@ -761,7 +764,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
               const Text('Consultez les documents de sortie à partir des actions de prise en charge.'),
           ],
         ],
-      ),
+      )),
     ),
   );
 
