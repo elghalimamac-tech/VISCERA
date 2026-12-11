@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme.dart';
+import '../operative_registry_choices.dart';
 
 /// Prototype isolé : aucune lecture ou écriture clinique, aucune donnée réelle.
 class OperativeRegistryPreview extends StatefulWidget {
@@ -60,6 +61,15 @@ const _templates = <String, List<String>>{
 };
 final _specificFields = _templates.values.expand((v) => v).toSet().toList();
 final _fields = [..._sections.values.expand((v) => v), ..._specificFields];
+final _csvFields = [..._fields, ...registryChoiceCatalog.keys.map((f) => '$f — précision')];
+const _exclusiveGroups = <String, List<List<String>>>{
+  'Aspect et base appendiculaires': [['Base saine', 'Base inflammatoire', 'Base nécrotique']],
+  'Anastomose : type et technique': [['Termino-terminale', 'Termino-latérale', 'Latéro-terminale', 'Latéro-latérale'], ['Manuelle', 'Mécanique'], ['Intracorporelle', 'Extracorporelle']],
+  'Stomie': [['Iléostomie', 'Colostomie'], ['Terminale', 'Latérale'], ['De protection', 'Définitive']],
+  'Type et contenu herniaires': [['Directe', 'Indirecte', 'Mixte'], ['Sac vide', 'Épiploon', 'Grêle', 'Côlon']],
+  'Sac et structures identifiées': [['Sac réduit', 'Sac réséqué']],
+};
+
 
 class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
   final Map<String, String> _values = {};
@@ -75,8 +85,64 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
     final v = _values[field]?.trim() ?? '';
     return v.isNotEmpty && v != 'Non renseigné' && !(field == 'Latéralité' && v == 'Non applicable');
   }
-  String _value(String key) => (_values[key]?.trim().isNotEmpty ?? false)
-      ? _values[key]!.trim() : 'Non renseigné';
+  String _value(String key) {
+    final value = _values[key]?.trim() ?? '';
+    final detail = _values['$key — précision']?.trim() ?? '';
+    return [if (value.isNotEmpty) value, if (detail.isNotEmpty) detail].isEmpty
+        ? 'Non renseigné' : [if (value.isNotEmpty) value, if (detail.isNotEmpty) detail].join(' — ');
+  }
+  bool get _missingOther => registryChoiceCatalog.keys.any((field) =>
+      (_values[field] ?? '').split(' ; ').contains('Autre') &&
+      (_values['$field — précision']?.trim().isEmpty ?? true));
+  void _choose(String field, String option, bool selected, bool multi) {
+    setState(() {
+      final old = (_values[field] ?? '').split(' ; ').where((v) => v.isNotEmpty).toSet();
+      if (!selected) {
+        old.remove(option);
+      } else if (!multi) {
+        old..clear()..add(option);
+      } else {
+        if (option == 'Non renseigné' || option == 'Non applicable') {
+          old.clear();
+        } else {
+          old.removeAll(['Non renseigné', 'Non applicable']);
+          for (final group in _exclusiveGroups[field] ?? const <List<String>>[]) {
+            if (group.contains(option)) {
+              // Sac vide est exclusif des contenus, qui peuvent coexister.
+              if (field == 'Type et contenu herniaires' && group.contains('Sac vide')) {
+                if (option == 'Sac vide') { old.removeAll(group); }
+                else { old.remove('Sac vide'); }
+              } else { old.removeAll(group); }
+            }
+          }
+        }
+        old.add(option);
+      }
+      _values[field] = old.join(' ; ');
+    });
+  }
+  Widget _structuredField(String field, String label, List<String> choices) {
+    final selected = (_values[field] ?? '').split(' ; ').toSet();
+    final multi = registryMultiFields.contains(field);
+    return Padding(padding: const EdgeInsets.only(bottom: 18), child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: Theme.of(context).textTheme.titleMedium),
+        Text(multi ? 'Plusieurs choix possibles' : 'Un seul choix',
+            style: const TextStyle(color: VColors.muted, fontSize: 12)),
+        const SizedBox(height: 6),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final option in [...choices, 'Autre', 'Non renseigné', 'Non applicable'])
+            FilterChip(label: Text(option), selected: selected.contains(option),
+              onSelected: (v) => _choose(field, option, v, multi)),
+        ]),
+        const SizedBox(height: 8),
+        TextFormField(key: ValueKey('$_revision-$field-detail'),
+          initialValue: _values['$field — précision'],
+          decoration: InputDecoration(labelText: selected.contains('Autre') ? 'Préciser (obligatoire)' : 'Précision facultative'),
+          onChanged: (v) => setState(() => _values['$field — précision'] = v)),
+      ],
+    ));
+  }
   void _example() => setState(() {
     _recordIndex = null;
     _values.clear();
@@ -101,6 +167,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
     for (final section in _sections.entries) {
       b.writeln('\n${section.key.toUpperCase()}');
       for (final field in section.value) {
+        if (field == 'Type et site du drainage' && _values['Drainage'] != 'Oui') continue;
         b.writeln('$field : ${_value(field)}');
       }
       if (section.key == 'Exploration et geste') {
@@ -116,9 +183,9 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
     return v.isEmpty || (n != null && n >= 0);
   }
   void _save() {
-    if (_filled != _mandatory.length || !_lossValid) {
+    if (_filled != _mandatory.length || !_lossValid || _missingOther) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Compléter les champs requis et vérifier les pertes sanguines.')));
+          content: Text('Compléter les champs requis, les précisions « Autre » et vérifier les pertes sanguines.')));
       return;
     }
     setState(() {
@@ -142,8 +209,8 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
     return '"${guarded.replaceAll('"', '""')}"';
   }
   String get _csv => [
-    _fields.map(_csvCell).join(';'),
-    ..._records.map((r) => _fields.map((f) => _csvCell(r[f] ?? '')).join(';')),
+    _csvFields.map(_csvCell).join(';'),
+    ..._records.map((r) => _csvFields.map((f) => _csvCell(r[f] ?? '')).join(';')),
   ].join('\n');
 
   @override
@@ -184,7 +251,8 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
             const SizedBox(height: 14),
             Text(names[_section], style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 12),
-            for (final f in _sections[names[_section]]!) _field(f),
+            for (final f in _sections[names[_section]]!)
+              if (f != 'Type et site du drainage' || _values['Drainage'] == 'Oui') _field(f),
             if (names[_section] == 'Exploration et geste' && _activeSpecific.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text('Champs propres à l’intervention', style: Theme.of(context).textTheme.titleMedium),
@@ -251,6 +319,8 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
   ));
   Widget _field(String field) {
     final label = _mandatory.contains(field) ? '$field *' : field;
+    final generated = registryChoiceCatalog[field];
+    if (generated != null) return _structuredField(field, label, generated);
     final options = _choices[field];
     return Padding(padding: const EdgeInsets.only(bottom: 12),
       child: options != null
@@ -261,10 +331,11 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
             items: options.map((v) => DropdownMenuItem(value: v, child: Text(v, overflow: TextOverflow.ellipsis))).toList(),
             onChanged: (v) => setState(() {
               if (field == 'Intervention' && v != _values[field]) {
-                for (final key in _specificFields) { _values.remove(key); }
+                for (final key in _specificFields) { _values.remove(key); _values.remove('$key — précision'); }
                 _revision++;
               }
               _values[field] = v ?? '';
+              if (field == 'Drainage' && v != 'Oui') { _values.remove('Type et site du drainage'); _values.remove('Type et site du drainage — précision'); }
             }))
         : TextFormField(
             key: ValueKey('$_revision-$field'), initialValue: _values[field],
