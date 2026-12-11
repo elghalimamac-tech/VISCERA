@@ -13,7 +13,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('NON VALIDÉ'), findsOneWidget);
     expect(find.textContaining('Cholécystectomie'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Ajouter au registre fictif'), 250);
     await tester.tap(find.text('Ajouter au registre fictif'));
     await tester.pumpAndSettle();
     expect(find.text('Cas fictif 1 · Cœlioscopie'), findsOneWidget);
