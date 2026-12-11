@@ -182,6 +182,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
         padding: EdgeInsets.fromLTRB(18, 14, 18,
           (p.isPostOp && p.physicallyAdmitted) ? 210 : (p.isActive||p.isProgrammed) ? 145 : 30),
         children:[
+          if(_shows('Synthèse')) ...[
           VCard(color:VColors.ink,padding:const EdgeInsets.all(18),
             child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Row(children:[
@@ -240,6 +241,13 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
               )),
             ],
           ],
+          ] else ...[
+            VCard(color:VColors.ink,padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(p.name,style:const TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w800)),
+              const SizedBox(height:4),
+              Text('${p.age == '—' ? 'Âge non renseigné' : '${p.age} ans'} · ${p.stage.label} · ${p.currentUnit}',style:const TextStyle(color:Color(0xFFD8EAE4),fontSize:12)),
+            ])),
+          ],
           const SizedBox(height:11),
           Tooltip(
             message:'Enregistrer les modifications du dossier patient dans VISCERA',
@@ -251,7 +259,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
                 style:FilledButton.styleFrom(
                   backgroundColor:VColors.ink,
                   foregroundColor:Colors.white,
-                  minimumSize:const Size.fromHeight(54),
+                  minimumSize:Size.fromHeight(_shows('Synthèse')?54:42),
                   shape:RoundedRectangleBorder(
                     borderRadius:BorderRadius.circular(13)),
                 ),
@@ -408,6 +416,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
           ],
           if(_shows('Admission')) ...[
             SectionHeading('Admission et évaluation initiale'),
+            if(_section=='Admission'&&p.fromBlocProgram&&!p.isOmitted&&!p.isArchived) OutlinedButton.icon(onPressed:_reconcileBloc,icon:const Icon(Icons.link_rounded),label:const Text('Associer au dossier d’hospitalisation')),
           SectionHeading('Clinique et observations',trailing:Row(
             mainAxisSize:MainAxisSize.min,children:[
               IconButton(onPressed:_editIdentity,
