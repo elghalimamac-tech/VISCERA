@@ -17,6 +17,21 @@ PatientCase examplePatient() => PatientCase(
 );
 
 void main() {
+  testWidgets('La croix ferme la rubrique et revient à la synthèse', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390,780));
+    addTearDown(()=>tester.binding.setSurfaceSize(null));
+    final patient=examplePatient();
+    await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient,initialSection:'Suivi clinique')));
+    final exit=find.byKey(const Key('patient-section-exit'));
+    expect(exit,findsOneWidget);
+    await tester.tap(exit);
+    await tester.pumpAndSettle();
+    final selector=find.byKey(const Key('patient-section-selector'));
+    expect(tester.widget<DropdownButton<String>>(selector).value,'Synthèse');
+    expect(exit,findsNothing);
+    expect(tester.takeException(),isNull);
+  });
+
   testWidgets('Les scores ont un accès direct et un vrai formulaire visible',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(390,780));
