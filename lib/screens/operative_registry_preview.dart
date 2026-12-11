@@ -99,12 +99,13 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
     finally { if (mounted) setState(() => _busy = false); }
   }
   List<String> get _activeSpecific => _templates[_values['Intervention']] ?? const [];
-  List<String> get _mandatory => [..._required, if (_connected) 'Identité / référence patient', if (_activeSpecific.contains('Latéralité')) 'Latéralité'];
+  List<String> get _mandatory => [..._required, if (_connected) ...['Identité / référence patient', 'Date opératoire'], if (_activeSpecific.contains('Latéralité')) 'Latéralité'];
   int get _filled => _mandatory.where(_isFilled).length;
   bool _isFilled(String field) {
     final v = _values[field]?.trim() ?? '';
     return v.isNotEmpty && v != 'Non renseigné' && !(field == 'Latéralité' && v == 'Non applicable');
   }
+  String _displayField(String field) => _connected ? field.replaceAll(' fictifs', '').replaceAll(' fictif', '') : field;
   String _value(String key) {
     final value = _values[key]?.trim() ?? '';
     final detail = _values['$key — précision']?.trim() ?? '';
@@ -183,13 +184,13 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
   });
   String get _report {
     final b = StringBuffer('PROJET DE COMPTE RENDU OPÉRATOIRE — NON VALIDÉ\n');
-    if (_connected) { b.writeln('Établissement : HUIM6'); b.writeln('Patient : ${_value('Identité / référence patient')}'); }
+    if (_connected) { b.writeln('Établissement : HUIM6'); b.writeln('Patient : ${_value('Identité / référence patient')}'); b.writeln('Date opératoire : ${_value('Date opératoire')}'); }
     else { b.writeln('DÉMONSTRATION — PATIENT FICTIF'); }
     for (final section in _sections.entries) {
       b.writeln('\n${section.key.toUpperCase()}');
       for (final field in section.value) {
         if (field == 'Type et site du drainage' && _values['Drainage'] != 'Oui') continue;
-        b.writeln('$field : ${_value(field)}');
+        b.writeln('${_displayField(field)} : ${_value(field)}');
       }
       if (section.key == 'Exploration et geste') {
         for (final field in _activeSpecific) { b.writeln('$field : ${_value(field)}'); }
@@ -270,7 +271,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
   Widget build(BuildContext context) {
     final names = _sections.keys.toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Registre chirurgical · CRO')),
+      appBar: AppBar(title: const Text('Comptes rendus opératoires')),
       body: SafeArea(child: Center(child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 900),
         child: AbsorbPointer(absorbing: _busy, child: ListView(padding: const EdgeInsets.all(16), children: [
@@ -286,7 +287,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
           if (_loadFailed) ListTile(title: const Text('Chargement des brouillons impossible'), trailing: TextButton(onPressed: _loadRemote, child: const Text('Réessayer'))),
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final entry in ['Saisie', 'CRO', 'Registre & indicateurs'].asMap().entries)
+            for (final entry in ['Saisie', 'CRO', _connected ? 'Mes CRO' : 'Registre & indicateurs'].asMap().entries)
               ChoiceChip(label: Text(entry.value), selected: _view == entry.key,
                   onSelected: (_) => setState(() => _view = entry.key)),
           ]),
@@ -307,7 +308,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
             const SizedBox(height: 14),
             Text(names[_section], style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 12),
-            if (_connected && _section == 0) _field('Identité / référence patient'),
+            if (_connected && _section == 0) ...[_field('Identité / référence patient'), _field('Date opératoire')],
             for (final f in _sections[names[_section]]!)
               if (f != 'Type et site du drainage' || _values['Drainage'] == 'Oui') _field(f),
             if (names[_section] == 'Exploration et geste' && _activeSpecific.isNotEmpty) ...[
@@ -376,7 +377,8 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
     ]),
   ));
   Widget _field(String field) {
-    final label = _mandatory.contains(field) ? '$field *' : field;
+    final display = _displayField(field);
+    final label = _mandatory.contains(field) ? '$display *' : display;
     final generated = registryChoiceCatalog[field];
     if (generated != null) return _structuredField(field, label, generated);
     final options = _choices[field];
