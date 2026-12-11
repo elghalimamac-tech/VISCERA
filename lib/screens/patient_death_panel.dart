@@ -57,7 +57,8 @@ class _PatientDeathPanelState extends State<PatientDeathPanel> {
         Text('Décès déclaré le ${_record!['death_date']}',style:TextStyle(color:Theme.of(context).colorScheme.error,fontWeight:FontWeight.bold)),
         Text('Cause / circonstances : ${_record!['reason']}'),
       ]else ...[
-        const Text('Aucun décès déclaré (issue non déduite).'),
+        const Text('Vivant',style:TextStyle(color:Color(0xFF087C75),fontWeight:FontWeight.bold)),
+        const Text('Statut par défaut : aucun décès signalé.',style:TextStyle(fontSize:12)),
         OutlinedButton.icon(onPressed:_declare,icon:const Icon(Icons.report_outlined),label:const Text('Signaler un décès')),
       ],
     ])));
