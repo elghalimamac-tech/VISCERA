@@ -131,7 +131,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
             style: const TextStyle(color: VColors.muted, fontSize: 12)),
         const SizedBox(height: 6),
         Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final option in [...choices, 'Autre', 'Non renseigné', 'Non applicable'])
+          for (final option in {...choices, 'Autre', 'Non renseigné', 'Non applicable'})
             FilterChip(label: Text(option), selected: selected.contains(option),
               onSelected: (v) => _choose(field, option, v, multi)),
         ]),
