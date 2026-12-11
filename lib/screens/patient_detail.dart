@@ -22,7 +22,8 @@ import '../specialist_opinions.dart';
 import 'patient_death_panel.dart';
 
 class PatientDetailPage extends StatefulWidget {
-  const PatientDetailPage({super.key,required this.patient});
+  const PatientDetailPage({super.key,required this.patient,this.initialSection='Synthèse'});
+  final String initialSection;
   final PatientCase patient;
   @override State<PatientDetailPage> createState()=>_PatientDetailPageState();
 }
@@ -30,8 +31,24 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
   PatientCase get p=>widget.patient;
   bool _savingRecord = false;
   int _clinicalAiHistoryReload = 0;
+  static const _sections=['Synthèse','Admission','Bloc opératoire','Suivi clinique','Bilans et scores','Sortie et issue','Tout le dossier'];
+  late String _section;
+  final _sectionScroll=ScrollController();
+  bool _shows(String name)=>_section==name||_section=='Tout le dossier';
+  void _selectSection(String name){if(_sectionScroll.hasClients)_sectionScroll.jumpTo(0);setState(()=>_section=name);}
+  IconData _sectionIcon(String name)=>switch(name){
+    'Synthèse'=>Icons.dashboard_outlined,
+    'Admission'=>Icons.login_rounded,
+    'Bloc opératoire'=>Icons.medical_services_outlined,
+    'Suivi clinique'=>Icons.event_note_outlined,
+    'Bilans et scores'=>Icons.science_outlined,
+    'Sortie et issue'=>Icons.logout_rounded,
+    _=>Icons.view_list_outlined,
+  };
+  @override void dispose(){_sectionScroll.dispose();super.dispose();}
   @override void initState() {
     super.initState();
+    _section=_sections.contains(widget.initialSection)?widget.initialSection:'Synthèse';
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && p.dischargeDue) _showDischargeReview();
     });
@@ -105,6 +122,21 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
       appBar:AppBar(
         title:const VisceraPageTitle('Dossier patient'),
         backgroundColor:VColors.background,surfaceTintColor:Colors.transparent,
+        bottom:PreferredSize(preferredSize:const Size.fromHeight(52),child:Padding(
+          padding:const EdgeInsets.fromLTRB(18,0,18,8),
+          child:Container(padding:const EdgeInsets.symmetric(horizontal:12),
+            decoration:BoxDecoration(color:VColors.softMint,borderRadius:BorderRadius.circular(12)),
+            child:Row(children:[
+              Icon(_sectionIcon(_section),color:VColors.ink,size:20),
+              const SizedBox(width:10),
+              Expanded(child:DropdownButtonHideUnderline(child:DropdownButton<String>(
+                key:const Key('patient-section-selector'),
+                value:_section,isExpanded:true,
+                items:_sections.map((s)=>DropdownMenuItem(value:s,child:Text(s,style:const TextStyle(fontWeight:FontWeight.w700,color:VColors.ink)))).toList(),
+                onChanged:(s){if(s!=null)_selectSection(s);},
+              ))),
+            ])),
+        )),
       ),
       // Point d'entrée clinique accessible à tout moment pendant le séjour.
       floatingActionButton:(p.isActive||p.isProgrammed)?Column(
@@ -141,11 +173,12 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
       ):null,
       floatingActionButtonLocation:FloatingActionButtonLocation.endFloat,
       body:ListView(
+        controller:_sectionScroll,
         // Laisser assez d'espace SOUS la dernière action pour qu'elle
         // reste entièrement accessible au-dessus des FAB persistants.
         // Deux FAB en postopératoire (sortie + observation), sinon un seul.
         padding: EdgeInsets.fromLTRB(18, 14, 18,
-          (p.isPostOp && p.physicallyAdmitted) ? 450 : 300),
+          (p.isPostOp && p.physicallyAdmitted) ? 210 : (p.isActive||p.isProgrammed) ? 145 : 30),
         children:[
           VCard(color:VColors.ink,padding:const EdgeInsets.all(18),
             child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -205,7 +238,6 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
               )),
             ],
           ],
-          if(p.fromBlocProgram || p.fromManualAdmission) PatientDeathPanel(key:ValueKey(p.id),patient:p),
           const SizedBox(height:11),
           Tooltip(
             message:'Enregistrer les modifications du dossier patient dans VISCERA',
@@ -233,6 +265,8 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
               ),
             ),
           ),
+          if(_shows('Synthèse')) ...[
+            SectionHeading('Situation actuelle'),
           const SizedBox(height:11),
           VCard(
             color:VColors.softMint,
@@ -255,68 +289,6 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
                 (p.programSurgeon.isNotEmpty?p.programSurgeon:'À attribuer'),
               onTap:(p.stage==CaseStage.discharged||p.isOmitted)?null:_editResponsible)),
           ]),
-          const SizedBox(height:11),
-          SizedBox(width:double.infinity,child:FilledButton.tonalIcon(
-            key:const Key('open-clinical-score-forms'),
-            onPressed:()=>Navigator.push(context,MaterialPageRoute(
-              builder:(_)=>ClinicalScoresPage(patient:p))),
-            icon:const Icon(Icons.assignment_outlined),
-            label:const Text('Scores cliniques et bilans biologiques'),
-          )),
-          const SizedBox(height:8),
-          SizedBox(width:double.infinity,child:FilledButton(
-            key:const Key('open-clinical-ai'),
-            onPressed:() async {
-              await Navigator.push(context,MaterialPageRoute<void>(
-                builder:(_)=>ClinicalAiPage(patient:p)));
-              if(mounted) setState(()=>_clinicalAiHistoryReload++);
-            },
-            style:FilledButton.styleFrom(
-              backgroundColor:const Color(0xFF0E5260),
-              foregroundColor:Colors.white,
-              padding:const EdgeInsets.symmetric(horizontal:16,vertical:17),
-              shape:RoundedRectangleBorder(
-                borderRadius:BorderRadius.circular(16))),
-            child:Row(children:[
-              Container(
-                width:43,height:43,
-                decoration:BoxDecoration(
-                  color:const Color(0xFF247A82),
-                  borderRadius:BorderRadius.circular(13)),
-                child:const Icon(Icons.psychology_alt_rounded,size:25,
-                  color:Colors.white)),
-              const SizedBox(width:13),
-              const Expanded(child:Column(
-                crossAxisAlignment:CrossAxisAlignment.start,children:[
-                  Text('Assistant clinique',
-                    style:TextStyle(fontSize:16,
-                      fontWeight:FontWeight.w900,color:Colors.white)),
-                  SizedBox(height:4),
-                  Text('Hypothèses · Scores · Sources médicales',
-                    style:TextStyle(fontSize:11.5,
-                      color:Color(0xFFD7F3F2))),
-                ],
-              )),
-              const Icon(Icons.arrow_forward_ios_rounded,
-                size:17,color:Colors.white),
-            ]),
-          )),
-          const SizedBox(height:9),
-          ClinicalAiHistoryCard(
-            key:ValueKey('clinical-ai-history-${p.id}-$_clinicalAiHistoryReload'),
-            patient:p,
-          ),
-          const SizedBox(height:5),
-          if(p.physicallyAdmitted && p.stage!=CaseStage.inTheatre &&
-              !p.isOmitted)...[
-            const SizedBox(height:8),
-            SizedBox(width:double.infinity,child:OutlinedButton.icon(
-              key:const Key('transfer-patient-service'),
-              onPressed:_transferService,
-              icon:const Icon(Icons.swap_horiz_rounded),
-              label:const Text('Transférer vers un autre service'),
-            )),
-          ],
           if(p.dischargeDue||p.stage==CaseStage.dischargeReady)...[
             const SizedBox(height:11),
             VCard(color:VColors.orangeSoft,padding:const EdgeInsets.all(14),
@@ -327,6 +299,31 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
                   style:TextStyle(fontSize:12,fontWeight:FontWeight.w700))),
               ])),
           ],
+          ],
+          if(_section=='Synthèse') ...[
+            SectionHeading('Accès rapide'),
+            VCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const Text('Choisissez une rubrique du dossier',style:TextStyle(fontSize:12,color:VColors.muted)),
+              const SizedBox(height:10),
+              Wrap(spacing:8,runSpacing:8,children:[
+                for(final name in _sections.skip(1))
+                  ActionChip(avatar:Icon(_sectionIcon(name),size:18,color:VColors.ink),label:Text(name),onPressed:()=>_selectSection(name)),
+              ]),
+            ])),
+            const SizedBox(height:10),
+            VCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              _line(Icons.flag_outlined,'Motif',p.motive.trim().isEmpty?'Non renseigné':p.motive),
+              const Divider(height:22),
+              _line(Icons.assignment_outlined,'Documents admission','${p.completedCount(ClinicalDocuments.admission)}/${ClinicalDocuments.admission.length} vérifiés'),
+              const Divider(height:22),
+              _line(Icons.event_note_outlined,'Observations','${currentObservationsFor(p).length} après admission'),
+              if(currentObservationsFor(p).isNotEmpty) ...[
+                const Divider(height:22),
+                _line(Icons.schedule_outlined,'Dernière note',_date(currentObservationsFor(p).first.date)),
+              ],
+            ])),
+          ],
+          if(_shows('Synthèse')||_section=='Bloc opératoire') ...[
           SectionHeading('Parcours hospitalier'),
           VCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             // La vue principale montre seulement les données utiles à l'instant.
@@ -403,31 +400,18 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
               ],
             ),
           ])),
-          if(p.serviceTransfers.isNotEmpty)...[
-            const SizedBox(height:10),
-            VCard(child:ExpansionTile(
-              key:const Key('patient-service-transfer-history'),
-              initiallyExpanded:false,
-              tilePadding:EdgeInsets.zero,
-              title:Text('Historique des transferts · ${p.serviceTransfers.length}',
-                style:const TextStyle(fontSize:13,fontWeight:FontWeight.w800)),
-              children:[
-                for(final transfer in p.serviceTransfers.reversed.take(20))
-                  ListTile(
-                    dense:true,
-                    leading:const Icon(Icons.swap_horiz_rounded),
-                    title:Text('${transfer['fromUnit'] ?? '—'} → '
-                      '${transfer['toUnit'] ?? '—'}'),
-                    subtitle:Text(
-                      'Box : ${transfer['fromBox'] ?? '—'} → '
-                      '${(transfer['toBox'] ?? '').toString().isEmpty ? 'à préciser' : transfer['toBox']}'
-                      '\\nMotif : ${transfer['reason'] ?? '—'}'
-                      '\\nPar : ${transfer['by'] ?? '—'} · '
-                      '${DateTime.tryParse((transfer['at'] ?? '').toString())?.toLocal().toString().substring(0,16) ?? '—'}'),
-                  ),
-              ],
-            )),
           ],
+          if(_shows('Synthèse')||_section=='Bloc opératoire'||_section=='Sortie et issue') ...[
+          if(p.stage!=CaseStage.notAdmitted && p.stage!=CaseStage.dischargeReady) ...[
+            SectionHeading('Actions de prise en charge'),
+            _actions(),
+          ],
+          ],
+          if(_section=='Synthèse'||_section=='Tout le dossier'||_section=='Sortie et issue') ...[
+          if(p.fromBlocProgram || p.fromManualAdmission) PatientDeathPanel(key:ValueKey(p.id),patient:p),
+          ],
+          if(_shows('Admission')) ...[
+            SectionHeading('Admission et évaluation initiale'),
           SectionHeading('Clinique et observations',trailing:Row(
             mainAxisSize:MainAxisSize.min,children:[
               IconButton(onPressed:_editIdentity,
@@ -539,6 +523,68 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
               ],
             ),
           ),
+          SectionHeading('Documents et vérifications'),
+          VCard(child:ExpansionTile(
+            key:const Key('patient-admission-documents'),
+            initiallyExpanded:p.stage==CaseStage.preoperative ||
+              p.stage==CaseStage.scheduled,
+            tilePadding:EdgeInsets.zero,
+            title:const Text('Admission et préparation opératoire',
+              style:TextStyle(fontSize:13,fontWeight:FontWeight.w800,color:VColors.ink)),
+            subtitle:Text('${p.completedCount(ClinicalDocuments.admission)}/${ClinicalDocuments.admission.length} documents d’admission vérifiés',
+              style:const TextStyle(fontSize:12,color:VColors.muted)),
+            children:[
+              DocumentChecklist(patient:p,title:'Documents à l’admission',
+                requirements:ClinicalDocuments.admission),
+              const SizedBox(height:12),
+              if(p.stage==CaseStage.scheduled || p.stage==CaseStage.preoperative ||
+                 p.stage==CaseStage.inTheatre)
+                PreoperativeReadinessCard(patient:p,
+                  onChanged:()=>appStore.refresh(changed:p),
+                  readOnly:p.stage==CaseStage.discharged),
+            ],
+          )),
+          if(p.fromBlocProgram && p.stage!=CaseStage.discharged)...[
+            const SizedBox(height:18),
+            const Divider(),
+            OutlinedButton.icon(
+              key:Key(p.isOmitted?'restore-program-admission':'omit-program-admission'),
+              onPressed:()=>_setProgramOmitted(!p.isOmitted),
+              icon:Icon(p.isOmitted?Icons.undo_rounded:Icons.person_off_outlined),
+              label:Text(p.isOmitted
+                ? 'Rétablir l’admission automatique'
+                : 'Le patient n’a pas été réellement admis'),
+              style:OutlinedButton.styleFrom(
+                foregroundColor:p.isOmitted?VColors.ink:const Color(0xFFB4232F),
+                minimumSize:const Size(double.infinity,48)),
+            ),
+            const SizedBox(height:12),
+          ],
+          ],
+          if(_shows('Bloc opératoire')) ...[
+            SectionHeading('Préparation et documents opératoires'),
+          if(p.stage==CaseStage.inTheatre || p.isPostOp ||
+              p.stage==CaseStage.discharged)...[
+            const SizedBox(height:12),
+            VCard(child:ExpansionTile(
+              key:const Key('patient-postoperative-documents'),
+              initiallyExpanded:false,
+              tilePadding:EdgeInsets.zero,
+              title:const Text('Documents postopératoires',
+                style:TextStyle(fontSize:13,fontWeight:FontWeight.w800,color:VColors.ink)),
+              subtitle:Text(p.completedCount(ClinicalDocuments.postBlock).toString() +
+                '/' + ClinicalDocuments.postBlock.length.toString() + ' documents vérifiés',
+                style:const TextStyle(fontSize:12,color:VColors.muted)),
+              children:[
+                DocumentChecklist(patient:p,title:'Vérifications postopératoires',
+                  requirements:ClinicalDocuments.postBlock,
+                  readOnly:p.stage==CaseStage.discharged),
+              ],
+            )),
+          ],
+          ],
+          if(_shows('Suivi clinique')) ...[
+            SectionHeading('Observations et évolution'),
           const SizedBox(height:10),
           VCard(
             padding:const EdgeInsets.symmetric(horizontal:14,vertical:6),
@@ -601,52 +647,6 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
             SpecialistOpinionsCard(
               patient:p,readOnly:p.stage==CaseStage.discharged),
           ],
-          const SizedBox(height:14),
-          SectionHeading('Suivi biologique · CRP et procalcitonine'),
-          CrpTrendCard(patient:p,compact:true),
-          const SizedBox(height:10),
-          PctTrendCard(patient:p,compact:true),
-          const SizedBox(height:12),
-          SectionHeading('Documents et vérifications'),
-          VCard(child:ExpansionTile(
-            key:const Key('patient-admission-documents'),
-            initiallyExpanded:p.stage==CaseStage.preoperative ||
-              p.stage==CaseStage.scheduled,
-            tilePadding:EdgeInsets.zero,
-            title:const Text('Admission et préparation opératoire',
-              style:TextStyle(fontSize:13,fontWeight:FontWeight.w800,color:VColors.ink)),
-            subtitle:Text('${p.completedCount(ClinicalDocuments.admission)}/${ClinicalDocuments.admission.length} documents d’admission vérifiés',
-              style:const TextStyle(fontSize:12,color:VColors.muted)),
-            children:[
-              DocumentChecklist(patient:p,title:'Documents à l’admission',
-                requirements:ClinicalDocuments.admission),
-              const SizedBox(height:12),
-              if(p.stage==CaseStage.scheduled || p.stage==CaseStage.preoperative ||
-                 p.stage==CaseStage.inTheatre)
-                PreoperativeReadinessCard(patient:p,
-                  onChanged:()=>appStore.refresh(changed:p),
-                  readOnly:p.stage==CaseStage.discharged),
-            ],
-          )),
-          if(p.stage==CaseStage.inTheatre || p.isPostOp ||
-              p.stage==CaseStage.discharged)...[
-            const SizedBox(height:12),
-            VCard(child:ExpansionTile(
-              key:const Key('patient-postoperative-documents'),
-              initiallyExpanded:false,
-              tilePadding:EdgeInsets.zero,
-              title:const Text('Documents postopératoires',
-                style:TextStyle(fontSize:13,fontWeight:FontWeight.w800,color:VColors.ink)),
-              subtitle:Text(p.completedCount(ClinicalDocuments.postBlock).toString() +
-                '/' + ClinicalDocuments.postBlock.length.toString() + ' documents vérifiés',
-                style:const TextStyle(fontSize:12,color:VColors.muted)),
-              children:[
-                DocumentChecklist(patient:p,title:'Vérifications postopératoires',
-                  requirements:ClinicalDocuments.postBlock,
-                  readOnly:p.stage==CaseStage.discharged),
-              ],
-            )),
-          ],
           if(p.stage==CaseStage.inTheatre || p.isPostOp ||
               p.stage==CaseStage.discharged) ...[
             const SizedBox(height:12),
@@ -654,25 +654,109 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
             PostoperativeEventsCard(patient:p,
               readOnly:p.stage==CaseStage.discharged),
           ],
-          if(p.stage!=CaseStage.notAdmitted && p.stage!=CaseStage.dischargeReady) ...[
-            SectionHeading('Actions de prise en charge'),
-            _actions(),
+          const SizedBox(height:5),
+          if(p.physicallyAdmitted && p.stage!=CaseStage.inTheatre &&
+              !p.isOmitted)...[
+            const SizedBox(height:8),
+            SizedBox(width:double.infinity,child:OutlinedButton.icon(
+              key:const Key('transfer-patient-service'),
+              onPressed:_transferService,
+              icon:const Icon(Icons.swap_horiz_rounded),
+              label:const Text('Transférer vers un autre service'),
+            )),
           ],
-          if(p.fromBlocProgram && p.stage!=CaseStage.discharged)...[
-            const SizedBox(height:18),
-            const Divider(),
-            OutlinedButton.icon(
-              key:Key(p.isOmitted?'restore-program-admission':'omit-program-admission'),
-              onPressed:()=>_setProgramOmitted(!p.isOmitted),
-              icon:Icon(p.isOmitted?Icons.undo_rounded:Icons.person_off_outlined),
-              label:Text(p.isOmitted
-                ? 'Rétablir l’admission automatique'
-                : 'Le patient n’a pas été réellement admis'),
-              style:OutlinedButton.styleFrom(
-                foregroundColor:p.isOmitted?VColors.ink:const Color(0xFFB4232F),
-                minimumSize:const Size(double.infinity,48)),
-            ),
-            const SizedBox(height:12),
+          if(p.serviceTransfers.isNotEmpty)...[
+            const SizedBox(height:10),
+            VCard(child:ExpansionTile(
+              key:const Key('patient-service-transfer-history'),
+              initiallyExpanded:false,
+              tilePadding:EdgeInsets.zero,
+              title:Text('Historique des transferts · ${p.serviceTransfers.length}',
+                style:const TextStyle(fontSize:13,fontWeight:FontWeight.w800)),
+              children:[
+                for(final transfer in p.serviceTransfers.reversed.take(20))
+                  ListTile(
+                    dense:true,
+                    leading:const Icon(Icons.swap_horiz_rounded),
+                    title:Text('${transfer['fromUnit'] ?? '—'} → '
+                      '${transfer['toUnit'] ?? '—'}'),
+                    subtitle:Text(
+                      'Box : ${transfer['fromBox'] ?? '—'} → '
+                      '${(transfer['toBox'] ?? '').toString().isEmpty ? 'à préciser' : transfer['toBox']}'
+                      '\\nMotif : ${transfer['reason'] ?? '—'}'
+                      '\\nPar : ${transfer['by'] ?? '—'} · '
+                      '${DateTime.tryParse((transfer['at'] ?? '').toString())?.toLocal().toString().substring(0,16) ?? '—'}'),
+                  ),
+              ],
+            )),
+          ],
+          ],
+          if(_shows('Bilans et scores')) ...[
+            SectionHeading('Évaluations et aide clinique'),
+          const SizedBox(height:11),
+          SizedBox(width:double.infinity,child:FilledButton.tonalIcon(
+            key:const Key('open-clinical-score-forms'),
+            onPressed:()=>Navigator.push(context,MaterialPageRoute(
+              builder:(_)=>ClinicalScoresPage(patient:p))),
+            icon:const Icon(Icons.assignment_outlined),
+            label:const Text('Scores cliniques et bilans biologiques'),
+          )),
+          const SizedBox(height:14),
+          SectionHeading('Suivi biologique · CRP et procalcitonine'),
+          CrpTrendCard(patient:p,compact:true),
+          const SizedBox(height:10),
+          PctTrendCard(patient:p,compact:true),
+          const SizedBox(height:12),
+          const SizedBox(height:8),
+          SizedBox(width:double.infinity,child:FilledButton(
+            key:const Key('open-clinical-ai'),
+            onPressed:() async {
+              await Navigator.push(context,MaterialPageRoute<void>(
+                builder:(_)=>ClinicalAiPage(patient:p)));
+              if(mounted) setState(()=>_clinicalAiHistoryReload++);
+            },
+            style:FilledButton.styleFrom(
+              backgroundColor:const Color(0xFF0E5260),
+              foregroundColor:Colors.white,
+              padding:const EdgeInsets.symmetric(horizontal:16,vertical:17),
+              shape:RoundedRectangleBorder(
+                borderRadius:BorderRadius.circular(16))),
+            child:Row(children:[
+              Container(
+                width:43,height:43,
+                decoration:BoxDecoration(
+                  color:const Color(0xFF247A82),
+                  borderRadius:BorderRadius.circular(13)),
+                child:const Icon(Icons.psychology_alt_rounded,size:25,
+                  color:Colors.white)),
+              const SizedBox(width:13),
+              const Expanded(child:Column(
+                crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  Text('Assistant clinique',
+                    style:TextStyle(fontSize:16,
+                      fontWeight:FontWeight.w900,color:Colors.white)),
+                  SizedBox(height:4),
+                  Text('Hypothèses · Scores · Sources médicales',
+                    style:TextStyle(fontSize:11.5,
+                      color:Color(0xFFD7F3F2))),
+                ],
+              )),
+              const Icon(Icons.arrow_forward_ios_rounded,
+                size:17,color:Colors.white),
+            ]),
+          )),
+          const SizedBox(height:9),
+          ClinicalAiHistoryCard(
+            key:ValueKey('clinical-ai-history-${p.id}-$_clinicalAiHistoryReload'),
+            patient:p,
+          ),
+          ],
+          if(_section=='Sortie et issue') ...[
+            SectionHeading('Documents de sortie'),
+            if(p.isPostOp && p.physicallyAdmitted)
+              FilledButton.icon(onPressed:_openDischargeVerification,icon:const Icon(Icons.fact_check_outlined),label:const Text('Vérifier les documents de sortie')),
+            if(p.stage==CaseStage.discharged)
+              const Text('Consultez les documents de sortie à partir des actions de prise en charge.'),
           ],
         ],
       ),
@@ -741,7 +825,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
             const Icon(Icons.fact_check_outlined,color:VColors.ink),
             const SizedBox(width:10),
             Expanded(child:Text(
-              'Documents d’admission à vérifier : ${p.completedCount(ClinicalDocuments.admission)}/${ClinicalDocuments.admission.length}. Complétez la checklist ci-dessus.',
+              'Documents d’admission à vérifier : ${p.completedCount(ClinicalDocuments.admission)}/${ClinicalDocuments.admission.length}. Complétez la checklist dans la rubrique Admission.',
               style:const TextStyle(fontSize:12,color:VColors.ink))),
           ])),
         const SizedBox(height:9),
