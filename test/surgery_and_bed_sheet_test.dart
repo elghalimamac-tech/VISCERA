@@ -88,6 +88,7 @@ void main() {
     expect(patient.beforeBox, '03');
     expect(patient.currentBox, '0105');
     await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient,initialSection:'Tout le dossier')));
+    await tester.scrollUntilVisible(find.text('Unité / box'), 180, scrollable:find.byType(Scrollable).first);
     expect(find.text('Unité / box'), findsOneWidget);
     expect(find.text('HDJM 0 · 0105'), findsOneWidget);
     expect(find.text('Avant le bloc'), findsNothing);
@@ -103,6 +104,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final patient = patientSample()..stage = CaseStage.preoperative;
     await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient,initialSection:'Tout le dossier')));
+    await tester.scrollUntilVisible(find.text('Responsable'), 180, scrollable:find.byType(Scrollable).first);
     await tester.ensureVisible(find.text('Responsable'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Responsable'));
