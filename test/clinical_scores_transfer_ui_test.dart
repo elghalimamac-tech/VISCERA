@@ -22,8 +22,16 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390,780));
     addTearDown(()=>tester.binding.setSurfaceSize(null));
     final patient=examplePatient();
-    await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient,initialSection:'Tout le dossier')));
+    await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient)));
+    final selector=find.byKey(const Key('patient-section-selector'));
+    expect(tester.widget<DropdownButton<String>>(selector).value,'Synthèse');
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bilans et scores').last);
+    await tester.pumpAndSettle();
+    expect(tester.widget<DropdownButton<String>>(selector).value,'Bilans et scores');
     final open=find.byKey(const Key('open-clinical-score-forms'));
+    await tester.scrollUntilVisible(open,200,scrollable:find.byType(Scrollable).first);
     expect(open,findsOneWidget);
     await Scrollable.ensureVisible(tester.element(open),
       alignment:0.3, duration:Duration.zero);
@@ -42,11 +50,15 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390,780));
     addTearDown(()=>tester.binding.setSurfaceSize(null));
     final patient=examplePatient();
-    await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient,initialSection:'Tout le dossier')));
+    await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient)));
+    final selector=find.byKey(const Key('patient-section-selector'));
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Suivi clinique').last);
+    await tester.pumpAndSettle();
+    expect(tester.widget<DropdownButton<String>>(selector).value,'Suivi clinique');
     final transfer=find.byKey(const Key('transfer-patient-service'));
-    // L'accès à l'assistant clinique prend maintenant plus de place.
-    // Faire défiler la liste avant de chercher le transfert hors écran.
-    await tester.drag(find.byType(ListView).first,const Offset(0,-450));
+    await tester.scrollUntilVisible(transfer,250,scrollable:find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     expect(transfer,findsOneWidget);
     await Scrollable.ensureVisible(tester.element(transfer),
