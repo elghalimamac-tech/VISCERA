@@ -1,0 +1,76 @@
+name: VISCERA CRO — distribution de test
+on:
+  push:
+    branches: [feature/registre-cro-preview]
+    paths:
+      - 'lib/**'
+      - 'test/**'
+      - 'pubspec.yaml'
+      - '.github/workflows/cro-test-distribution.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  SUPABASE_URL: https://qkupckqgczdqiwxozxko.supabase.co
+  SUPABASE_PUBLISHABLE_KEY: sb_publishable_0G2xPDJrxhbl5sjtIYIZBw_6tK30bO8
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter create --platforms=web --project-name viscera --org com.viscera .
+      - run: |
+          python3 -m pip install --disable-pip-version-check cairosvg
+          python3 tool/apply_viscera_branding.py
+          flutter pub get
+      - run: flutter test
+      - run: |
+          flutter build web --release --dart-define="SUPABASE_URL=$SUPABASE_URL" --dart-define="SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY" --dart-define=ENABLE_FIREBASE_PUSH=false --dart-define="VISCERA_BUILD_SHA=${{ github.sha }}"
+          test -s build/web/main.dart.js
+          node --check build/web/flutter_bootstrap.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VISCERA-CRO-Web-connecte
+          path: build/web/
+          if-no-files-found: error
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter create --platforms=android --project-name viscera --org com.viscera .
+      - run: |
+          python3 -m pip install --disable-pip-version-check cairosvg
+          python3 tool/apply_viscera_branding.py
+          python3 tool/configure_duty_reminders_android.py
+          python3 tool/test_android_lock_screen.py
+      - name: Isoler le package et le nom de l'APK de test
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle.kts")
+          s = p.read_text()
+          old = 'applicationId = "com.viscera.viscera"'
+          assert old in s
+          p.write_text(s.replace(old, 'applicationId = "com.viscera.viscera.cropreview"', 1))
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          assert 'android:label="VISCERA"' in s
+          p.write_text(s.replace('android:label="VISCERA"', 'android:label="VISCERA CRO TEST"', 1))
+          PY
+      - run: flutter pub get
+      - run: |
+          flutter build apk --release --dart-define="SUPABASE_URL=$SUPABASE_URL" --dart-define="SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY" --dart-define=ENABLE_FIREBASE_PUSH=false --dart-define="VISCERA_BUILD_SHA=${{ github.sha }}"
+          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/VISCERA-CRO-TEST.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VISCERA-CRO-TEST-APK
+          path: build/app/outputs/flutter-apk/VISCERA-CRO-TEST.apk
+          if-no-files-found: error
