@@ -9,7 +9,8 @@ import '../operative_registry_choices.dart';
 
 /// Prototype isolé : aucune lecture ou écriture clinique, aucune donnée réelle.
 class OperativeRegistryPreview extends StatefulWidget {
-  const OperativeRegistryPreview({super.key, this.hospitalId, this.patientRef, this.patientName, this.operationDate});
+  const OperativeRegistryPreview({super.key, this.hospitalId, this.patientRef, this.patientName, this.operationDate, this.startNew=false});
+  final bool startNew;
   final String? patientRef, patientName, operationDate;
   final String? hospitalId;
   @override
@@ -127,7 +128,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
       final rows = await _remote!.load();
       final answers = rows.map((r) => Map<String, String>.from(r['answers'] as Map)).toList();
       if (!mounted || _sessionLost) return;
-      setState(() { _records..clear()..addAll(answers); _remoteRows..clear()..addAll(rows); _recordIndex = null; _values.clear(); _seedPatient(); _revision++; if(widget.patientRef!=null)_view=rows.isEmpty?0:2; });
+      setState(() { _records..clear()..addAll(answers); _remoteRows..clear()..addAll(rows); _recordIndex = null; _values.clear(); _seedPatient(); _revision++; if(widget.patientRef!=null)_view=widget.startNew||rows.isEmpty?0:2; });
     } catch (_) { if (mounted) setState(() => _loadFailed = true); }
     finally { if (mounted) setState(() => _busy = false); }
   }
@@ -313,7 +314,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
           const Text('VISCERA / CHIRURGIE VISCÉRALE', style: TextStyle(
               color: VColors.muted, fontWeight: FontWeight.w700, fontSize: 12)),
           const SizedBox(height: 8),
-          Text(widget.patientRef!=null?'Compte rendu opératoire du patient':'Une saisie, trois usages', style: Theme.of(context).textTheme.headlineMedium),
+          Text(widget.patientRef!=null?'Compte rendu opératoire':'Une saisie, trois usages', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 8),
           Card(child: Padding(padding: const EdgeInsets.all(14), child: Text(_connected
               ? 'HUIM6 · CRO du dossier, accessibles aux médecins autorisés. Brouillons non signés. Partager uniquement par un canal autorisé.'
