@@ -1,7 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class PatientDeathService {
-  final _client = Supabase.instance.client;
+  SupabaseClient get _client => Supabase.instance.client;
   static bool supported(String id) => RegExp(r'^(BLOC-[0-9]+|MANUAL-[0-9a-fA-F-]{36})$').hasMatch(id);
   String _user() {
     final user = _client.auth.currentUser;
