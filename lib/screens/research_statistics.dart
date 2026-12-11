@@ -135,8 +135,8 @@ class _ResearchStatisticsPageState extends State<ResearchStatisticsPage> {
         _filter('ASA',_asa,_options('ASA'),(v)=>_asa=v),
         if(_source=='Dossiers patients')...[
           _filter('Tranche d’âge',_age,_options('Âge'),(v)=>_age=v),
-          _filter('Issue',_outcome,_options('Issue'),(v)=>_outcome=v),
         ]else _filter('Voie d’abord',_approach,_options('Voie d’abord'),(v)=>_approach=v),
+        _filter('Statut vital',_outcome,_options('Issue'),(v)=>_outcome=v),
         Wrap(spacing:8,children:[
           OutlinedButton.icon(icon:const Icon(Icons.date_range),label:Text(_period==null?'Période':_date(_period!.start)+' - '+_date(_period!.end)),onPressed:()async{
             final d=await showDateRangePicker(context:context,firstDate:DateTime(1900),lastDate:DateTime(2100),initialDateRange:_period);
@@ -148,7 +148,7 @@ class _ResearchStatisticsPageState extends State<ResearchStatisticsPage> {
         const SizedBox(height:12),
         Text('$n / ${_all.length} dossiers sélectionnés',style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
         Text('$deaths décès déclarés · ${n-deaths} vivants par défaut. Le statut par défaut signifie uniquement qu’aucun décès n’a été signalé.'),
-        _filter('Ventilation par',_group,_source=='Dossiers patients'?['Intervention','ASA','Âge','Issue']:['Intervention','ASA','Voie d’abord','Contexte'],(v)=>_group=v),
+        _filter('Ventilation par',_group,_source=='Dossiers patients'?['Intervention','ASA','Âge','Issue']:['Intervention','ASA','Voie d’abord','Contexte','Issue'],(v)=>_group=v),
         if(n==0)const Text('Aucun dossier correspondant.'),
         for(final e in _counts.entries) Padding(padding:const EdgeInsets.only(bottom:8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text('${e.key} : ${e.value} (${(100*e.value/n).toStringAsFixed(1)} %)'),
@@ -157,7 +157,7 @@ class _ResearchStatisticsPageState extends State<ResearchStatisticsPage> {
         if(n>0) Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           const Text('Tableau des résultats',style:TextStyle(fontWeight:FontWeight.bold,fontSize:16)),const SizedBox(height:10),
           Table(columnWidths:const {0:FlexColumnWidth(3),1:FlexColumnWidth(1),2:FlexColumnWidth(1.3)},defaultVerticalAlignment:TableCellVerticalAlignment.middle,border:TableBorder(horizontalInside:BorderSide(color:Theme.of(context).dividerColor)),children:[
-            for(final row in _rows)TableRow(children:[for(int i=0;i<row.length;i++)Padding(padding:const EdgeInsets.symmetric(vertical:10,horizontal:4),child:Text(row[i]+(i==2&&row!=_rows.first&&num.tryParse(row[i])!=null?' %':''),textAlign:i==0?TextAlign.start:TextAlign.end,style:TextStyle(fontSize:12,fontWeight:num.tryParse(row[1])==null?FontWeight.bold:FontWeight.normal)))])
+            for(final row in _rows)TableRow(children:[for(int i=0;i<row.length;i++)Padding(padding:const EdgeInsets.symmetric(vertical:10,horizontal:4),child:Text(row[i]+(i==2&&num.tryParse(row[i])!=null?' %':''),textAlign:i==0?TextAlign.start:TextAlign.end,style:TextStyle(fontSize:12,fontWeight:num.tryParse(row[1])==null?FontWeight.bold:FontWeight.normal)))])
           ]),
         ]))),
         if(n>0) Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Exporter le tableau',style:TextStyle(fontWeight:FontWeight.bold)),const SizedBox(height:8),Wrap(spacing:8,runSpacing:8,children:[for(final type in ['pdf','xlsx','docx'])OutlinedButton.icon(icon:const Icon(Icons.download_outlined),onPressed:_exporting?null:()=>_export(type),label:Text(type.toUpperCase()))])]))),
