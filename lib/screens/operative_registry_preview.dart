@@ -11,23 +11,44 @@ class OperativeRegistryPreview extends StatefulWidget {
 
 const _sections = <String, List<String>>{
   'Préopératoire': ['Indication', 'ASA', 'Contexte'],
-  'Intervention': ['Intervention', 'Opérateur fictif', 'Anesthésie', 'Voie d’abord'],
-  'Exploration et geste': ['Constatations', 'Gestes réalisés', 'Pièces opératoires', 'Drainage'],
-  'Fin d’intervention': ['Pertes sanguines (mL)', 'Événements peropératoires', 'Consignes postopératoires'],
+  'Intervention': ['Intervention', 'Opérateur fictif', 'Aides fictifs', 'Anesthésiste fictif', 'Anesthésie', 'Installation', 'Préparation et dispositifs', 'Voie d’abord', 'Incision / accès', 'Pression du PNP (mmHg)', 'Trocarts'],
+  'Exploration et geste': ['Constatations', 'Gestes réalisés', 'Pièces opératoires', 'Anatomopathologie', 'Drainage', 'Type et site du drainage'],
+  'Fin d’intervention': ['Hémostase', 'Compte des textiles', 'Fermeture et pansement', 'Pertes sanguines (mL)', 'Événements peropératoires', 'Consignes postopératoires'],
 };
-const _choices = <String, List<String>>{
+final _choices = <String, List<String>>{
   'ASA': ['I', 'II', 'III', 'IV', 'V', 'Non renseigné'],
   'Contexte': ['Programmé', 'Urgence'],
-  'Intervention': ['Cholécystectomie', 'Appendicectomie', 'Colectomie', 'Autre'],
+  'Intervention': [..._templates.keys],
   'Anesthésie': ['Générale', 'Locorégionale', 'Autre'],
-  'Voie d’abord': ['Cœlioscopie', 'Laparotomie', 'Conversion', 'Autre'],
+  'Voie d’abord': ['Cœlioscopie', 'Laparotomie', 'Robot-assistée', 'Conversion', 'Abord cervical', 'Abord inguinal', 'Autre'],
   'Drainage': ['Oui', 'Non', 'Non renseigné'],
+  'Latéralité': ['Droite', 'Gauche', 'Bilatérale', 'Non applicable', 'Non renseigné'],
+  'Compte des textiles': ['Correct', 'Discordance — à préciser', 'Non renseigné'],
+  'Anatomopathologie': ['Adressée', 'Non adressée', 'Non applicable', 'Non renseigné'],
   'Événements peropératoires': ['Aucun constaté', 'Oui — à préciser dans les gestes', 'Non renseigné'],
 };
 const _required = ['Indication', 'ASA', 'Contexte', 'Intervention', 'Opérateur fictif',
   'Anesthésie', 'Voie d’abord', 'Constatations', 'Gestes réalisés',
   'Événements peropératoires', 'Consignes postopératoires'];
-final _fields = _sections.values.expand((v) => v).toList();
+// Libellés abstraits des modèles du service ; aucune donnée de patient,
+// aucun nom ni constat opératoire importé. Tous les champs sont à confirmer.
+const _templates = <String, List<String>>{
+  'Cholécystectomie': ['Aspect de la vésicule', 'Identification des éléments cystiques', 'Artère et canal cystiques', 'Sens de dissection', 'Bilistase', 'Extraction'],
+  'Appendicectomie': ['Aspect et base appendiculaires', 'Épanchement / abcès', 'Mésoappendice', 'Traitement de la base', 'Extraction'],
+  'Iléohémicolectomie droite': ['Bilan d’exploration oncologique', 'Pédicules et curage', 'Structures identifiées', 'Résection', 'Anastomose : type et technique', 'Extraction'],
+  'Résection colorectale': ['Bilan d’exploration oncologique', 'Pédicules et curage', 'Structures identifiées', 'Motif de conversion', 'Résection', 'Anastomose : type et technique', 'Épreuve d’étanchéité', 'Stomie'],
+  'Hernie inguinale — TAPP': ['Latéralité', 'Type et contenu herniaires', 'Sac et structures identifiées', 'Prothèse : matériau et dimensions', 'Fixation de la prothèse', 'Fermeture péritonéale'],
+  'Hernie inguinale — Lichtenstein': ['Latéralité', 'Type et contenu herniaires', 'Sac et structures identifiées', 'Prothèse : matériau et dimensions', 'Fixation de la prothèse'],
+  'Éventration par plaque': ['Siège et contenu pariétaux', 'Fermeture du défect', 'Prothèse : matériau et dimensions', 'Fixation de la prothèse'],
+  'Duodénopancréatectomie céphalique': ['Bilan d’exploration oncologique', 'Pédicules et curage', 'Résection', 'Montage digestif', 'Anastomose pancréatique', 'Anastomose biliaire', 'Anastomose digestive'],
+  'Gastrectomie totale': ['Bilan d’exploration oncologique', 'Pédicules et curage', 'Résection', 'Montage digestif', 'Anastomose digestive', 'Épreuve d’étanchéité', 'Jéjunostomie'],
+  'Sleeve gastrectomie': ['Calibrage gastrique', 'Libération gastrique', 'Agrafage', 'Hémostase de la tranche', 'Extraction'],
+  'Thyroïdectomie totale': ['Structures identifiées', 'Pédicules thyroïdiens', 'Résection'],
+  'Raphie de perforation gastroduodénale': ['Siège et taille de la perforation', 'Aspect des berges', 'Épanchement / abcès', 'Biopsie', 'Raphie', 'Épiplooplastie', 'Toilette péritonéale'],
+  'Autre': [],
+};
+final _specificFields = _templates.values.expand((v) => v).toSet().toList();
+final _fields = [..._sections.values.expand((v) => v), ..._specificFields];
 
 class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
   final Map<String, String> _values = {};
@@ -35,10 +56,12 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
   int _section = 0;
   int _view = 0;
   int _revision = 0;
-  int get _filled => _required.where(_isFilled).length;
+  List<String> get _activeSpecific => _templates[_values['Intervention']] ?? const [];
+  List<String> get _mandatory => [..._required, if (_activeSpecific.contains('Latéralité')) 'Latéralité'];
+  int get _filled => _mandatory.where(_isFilled).length;
   bool _isFilled(String field) {
     final v = _values[field]?.trim() ?? '';
-    return v.isNotEmpty && v != 'Non renseigné';
+    return v.isNotEmpty && v != 'Non renseigné' && !(field == 'Latéralité' && v == 'Non applicable');
   }
   String _value(String key) => (_values[key]?.trim().isNotEmpty ?? false)
       ? _values[key]!.trim() : 'Non renseigné';
@@ -67,6 +90,9 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
       for (final field in section.value) {
         b.writeln('$field : ${_value(field)}');
       }
+      if (section.key == 'Exploration et geste') {
+        for (final field in _activeSpecific) { b.writeln('$field : ${_value(field)}'); }
+      }
     }
     b.writeln('\nValidation et signature médicales requises. Ne pas utiliser en clinique.');
     return b.toString();
@@ -77,7 +103,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
     return v.isEmpty || (n != null && n >= 0);
   }
   void _save() {
-    if (_filled != _required.length || !_lossValid) {
+    if (_filled != _mandatory.length || !_lossValid) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('Compléter les champs requis et vérifier les pertes sanguines.')));
       return;
@@ -125,10 +151,10 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
           const SizedBox(height: 16),
           if (_view == 0) ...[
             Row(children: [
-              Expanded(child: Text('Complétude : $_filled / ${_required.length} champs requis')),
+              Expanded(child: Text('Complétude : $_filled / ${_mandatory.length} champs requis')),
               TextButton(onPressed: _example, child: const Text('Exemple fictif')),
             ]),
-            LinearProgressIndicator(value: _filled / _required.length),
+            LinearProgressIndicator(value: _filled / _mandatory.length),
             const SizedBox(height: 16),
             Wrap(spacing: 6, runSpacing: 6, children: [
               for (final entry in names.asMap().entries)
@@ -140,6 +166,13 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
             Text(names[_section], style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 12),
             for (final f in _sections[names[_section]]!) _field(f),
+            if (names[_section] == 'Exploration et geste' && _activeSpecific.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text('Champs propres à l’intervention', style: Theme.of(context).textTheme.titleMedium),
+              const Text('Aucun constat ni geste n’est présumé réalisé. Renseigner uniquement ce qui a été vérifié.'),
+              const SizedBox(height: 12),
+              for (final f in _activeSpecific) _field(f),
+            ],
             Wrap(spacing: 8, runSpacing: 8, children: [
               if (_section > 0) OutlinedButton(onPressed: () => setState(() => _section--),
                   child: const Text('Précédent')),
@@ -198,7 +231,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
     ]),
   ));
   Widget _field(String field) {
-    final label = _required.contains(field) ? '$field *' : field;
+    final label = _mandatory.contains(field) ? '$field *' : field;
     final options = _choices[field];
     return Padding(padding: const EdgeInsets.only(bottom: 12),
       child: options != null
@@ -207,7 +240,13 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
             initialValue: _values[field], isExpanded: true,
             decoration: InputDecoration(labelText: label),
             items: options.map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
-            onChanged: (v) => setState(() => _values[field] = v ?? ''))
+            onChanged: (v) => setState(() {
+              if (field == 'Intervention' && v != _values[field]) {
+                for (final key in _specificFields) { _values.remove(key); }
+                _revision++;
+              }
+              _values[field] = v ?? '';
+            }))
         : TextFormField(
             key: ValueKey('$_revision-$field'), initialValue: _values[field],
             maxLines: field == 'Pertes sanguines (mL)' ? 1 : 3,
