@@ -342,7 +342,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       openArchives();
     }),
     _drawerItem(Icons.medical_services_outlined,'Bloc opératoire',()=>_switchTab(2)),
-    _drawerItem(Icons.assignment_outlined,'Registre chirurgical · Démo CRO',(){Navigator.pop(context);Navigator.push(context,MaterialPageRoute(builder:(_)=>const OperativeRegistryPreview()));}),
+    _drawerItem(Icons.assignment_outlined,'Comptes rendus opératoires',(){Navigator.pop(context);Navigator.push(context,MaterialPageRoute(builder:(_)=>const OperativeRegistryPreview(hospitalId:'huim6')));}),
     _drawerItem(Icons.bed_outlined,'Lits / Boxes',()=>_switchTab(3)),
     _drawerItem(Icons.logout_rounded,'Sorties à préparer',(){Navigator.pop(context);setState((){selected=1;filter='Actifs';});}),
     const SizedBox(height:24),const Overline('ÉQUIPE & PLANIFICATION'),const SizedBox(height:10),
