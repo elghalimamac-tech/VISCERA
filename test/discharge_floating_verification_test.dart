@@ -51,7 +51,7 @@ void main() {
       (tester) async {
     final patient=dischargePatient();
     await tester.pumpWidget(MaterialApp(
-      home:PatientDetailPage(patient:patient),
+      home:PatientDetailPage(patient:patient,initialSection:'Tout le dossier'),
     ));
     expect(find.byKey(const Key('declare-discharge-fab')),findsOneWidget);
     expect(find.text('Observation quotidienne'),findsOneWidget);
@@ -113,7 +113,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 780));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final patient = dischargePatient(fromBlocProgram: true);
-    await tester.pumpWidget(MaterialApp(home: PatientDetailPage(patient: patient)));
+    await tester.pumpWidget(MaterialApp(home: PatientDetailPage(patient: patient,initialSection:'Tout le dossier')));
     await tester.pumpAndSettle();
     // La fenêtre de réévaluation de sortie est indépendante du défilement
     // du dossier ; la fermer avant de vérifier l'accessibilité des actions.
@@ -147,7 +147,7 @@ void main() {
       (tester) async {
     final patient=dischargePatient();
     completeAllDocuments(patient);
-    await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient)));
+    await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient,initialSection:'Tout le dossier')));
     await tester.tap(find.byKey(const Key('declare-discharge-fab')));
     await tester.pumpAndSettle();
     expect(find.text('11 / 11 documents vérifiés'),findsOneWidget);
@@ -160,7 +160,7 @@ void main() {
   testWidgets('Pas de bouton rouge avant postopératoire',
       (tester) async {
     final patient=dischargePatient(stage:CaseStage.preoperative);
-    await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient)));
+    await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient,initialSection:'Tout le dossier')));
     expect(find.byKey(const Key('declare-discharge-fab')),findsNothing);
     expect(find.text('Observation quotidienne'),findsOneWidget);
   });
@@ -172,7 +172,7 @@ void main() {
       fromBlocProgram: true,
     );
     await tester.pumpWidget(MaterialApp(
-      home: PatientDetailPage(patient: patient),
+      home: PatientDetailPage(patient: patient,initialSection:'Tout le dossier'),
     ));
     await tester.tap(find.byKey(const Key('declare-discharge-fab')));
     await tester.pumpAndSettle();
@@ -189,7 +189,7 @@ void main() {
       admittedAt: DateTime(2026, 11, 1, 8),
     );
     await tester.pumpWidget(MaterialApp(
-      home: PatientDetailPage(patient: patient),
+      home: PatientDetailPage(patient: patient,initialSection:'Tout le dossier'),
     ));
     await tester.tap(find.byKey(const Key('declare-discharge-fab')));
     await tester.pumpAndSettle();
