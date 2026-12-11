@@ -9,7 +9,8 @@ import '../operative_registry_choices.dart';
 
 /// Prototype isolé : aucune lecture ou écriture clinique, aucune donnée réelle.
 class OperativeRegistryPreview extends StatefulWidget {
-  const OperativeRegistryPreview({super.key, this.hospitalId});
+  const OperativeRegistryPreview({super.key, this.hospitalId, this.patientRef, this.patientName, this.operationDate});
+  final String? patientRef, patientName, operationDate;
   final String? hospitalId;
   @override
   State<OperativeRegistryPreview> createState() => _OperativeRegistryPreviewState();
@@ -84,7 +85,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
   int _revision = 0;
   int? _recordIndex;
   bool get _connected => widget.hospitalId != null;
-  late final OperativeReportDraftStore? _remote = _connected ? OperativeReportDraftStore(widget.hospitalId!) : null;
+  late final OperativeReportDraftStore? _remote = _connected ? OperativeReportDraftStore(widget.hospitalId!,patientRef:widget.patientRef) : null;
   final List<Map<String, dynamic>> _remoteRows = [];
   bool _busy = false;
   bool _loadFailed = false;
@@ -113,13 +114,20 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
   }
   @override
   void dispose() { _authSubscription?.cancel(); super.dispose(); }
+  void _seedIdentity(){if(widget.patientRef!=null)_values['Identité / référence patient']=widget.patientName??widget.patientRef!;}
+  void _seedPatient(){
+    if(widget.patientRef!=null){
+      _values['Identité / référence patient']=widget.patientName??widget.patientRef!;
+      _values['Date opératoire']=widget.operationDate??'';
+    }
+  }
   Future<void> _loadRemote() async {
     setState(() { _busy = true; _loadFailed = false; });
     try {
       final rows = await _remote!.load();
       final answers = rows.map((r) => Map<String, String>.from(r['answers'] as Map)).toList();
       if (!mounted || _sessionLost) return;
-      setState(() { _records..clear()..addAll(answers); _remoteRows..clear()..addAll(rows); _recordIndex = null; });
+      setState(() { _records..clear()..addAll(answers); _remoteRows..clear()..addAll(rows); _recordIndex = null; _values.clear(); _seedPatient(); _revision++; if(widget.patientRef!=null)_view=rows.isEmpty?0:2; });
     } catch (_) { if (mounted) setState(() => _loadFailed = true); }
     finally { if (mounted) setState(() => _busy = false); }
   }
@@ -236,6 +244,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
       return;
     }
     if (_busy || _loadFailed || _sessionLost) return;
+    _seedIdentity();
     final snapshot = Map<String, String>.from(_values);
     Map<String, dynamic>? saved;
     if (_connected) {
@@ -304,16 +313,16 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
           const Text('VISCERA / CHIRURGIE VISCÉRALE', style: TextStyle(
               color: VColors.muted, fontWeight: FontWeight.w700, fontSize: 12)),
           const SizedBox(height: 8),
-          Text('Une saisie, trois usages', style: Theme.of(context).textTheme.headlineMedium),
+          Text(widget.patientRef!=null?'Compte rendu opératoire du patient':'Une saisie, trois usages', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 8),
           Card(child: Padding(padding: const EdgeInsets.all(14), child: Text(_connected
-              ? 'HUIM6 · Brouillons privés synchronisés. Aucun document signé. Ne partager que via un canal autorisé.'
+              ? 'HUIM6 · CRO du dossier, accessibles aux médecins autorisés. Brouillons non signés. Partager uniquement par un canal autorisé.'
               : 'MODE DÉMONSTRATION · Ne saisir aucune donnée réelle. Aucun accès à Supabase. Les brouillons et entrées sont perdus en quittant cet écran.'))),
           if (_busy) const LinearProgressIndicator(),
           if (_loadFailed) ListTile(title: const Text('Chargement des brouillons impossible'), trailing: TextButton(onPressed: _loadRemote, child: const Text('Réessayer'))),
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final entry in ['Saisie', 'CRO', _connected ? 'Mes CRO' : 'Registre & indicateurs'].asMap().entries)
+            for (final entry in ['Saisie', 'CRO', _connected ? 'CRO enregistrés' : 'Registre & indicateurs'].asMap().entries)
               ChoiceChip(label: Text(entry.value), selected: _view == entry.key,
                   onSelected: (_) => setState(() => _view = entry.key)),
           ]),
@@ -334,7 +343,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
             const SizedBox(height: 14),
             Text(names[_section], style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 12),
-            if (_connected && _section == 0) ...[_field('Identité / référence patient'), _field('Date opératoire')],
+            if (_connected && _section == 0) ...[if(widget.patientRef!=null) Text('Patient : ${widget.patientName??widget.patientRef}',style:const TextStyle(fontWeight:FontWeight.bold)) else _field('Identité / référence patient'), _field('Date opératoire')],
             for (final f in _sections[names[_section]]!)
               if (f != 'Type et site du drainage' || _values['Drainage'] == 'Oui') _field(f),
             if (names[_section] == 'Exploration et geste' && _activeSpecific.isNotEmpty) ...[
@@ -357,7 +366,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
               OutlinedButton.icon(onPressed: () => _copy(_report),
                   icon: const Icon(Icons.copy), label: const Text('Copier le projet')),
               FilledButton.icon(onPressed: _loadFailed ? null : _save, icon: const Icon(Icons.save_outlined),
-                  label: Text(_connected ? 'Enregistrer le brouillon' : (_recordIndex == null ? 'Ajouter au registre fictif' : 'Mettre à jour le cas fictif'))),
+                  label: Text(_connected ? 'Enregistrer le CRO' : (_recordIndex == null ? 'Ajouter au registre fictif' : 'Mettre à jour le cas fictif'))),
             ]),
             const SizedBox(height: 12),
             Card(child: Padding(padding: const EdgeInsets.all(18), child: SelectableText(_report))),
