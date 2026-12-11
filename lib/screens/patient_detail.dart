@@ -35,6 +35,12 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
   static const _sections=['Synthèse','Admission','Bloc opératoire','Suivi clinique','Bilans et scores','Sortie et issue','Tout le dossier'];
   late String _section;
   final _sectionScroll=ScrollController();
+  bool get _canCreateCro=>p.isPostOp && p.physicallyAdmitted && !p.isOmitted && (p.fromBlocProgram||p.fromManualAdmission);
+  void _openCro({bool create=false}){
+    Navigator.push(context,MaterialPageRoute(builder:(_)=>OperativeRegistryPreview(
+      hospitalId:'huim6',patientRef:p.id,patientName:p.name,
+      operationDate:p.operativeAt.toIso8601String().substring(0,10),startNew:create)));
+  }
   bool _shows(String name)=>_section==name||_section=='Tout le dossier';
   void _selectSection(String name){if(_sectionScroll.hasClients)_sectionScroll.jumpTo(0);setState(()=>_section=name);}
   IconData _sectionIcon(String name)=>switch(name){
@@ -145,32 +151,44 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          if (_canCreateCro) ...[
+            SizedBox(height:44,child:FloatingActionButton.extended(
+              key:const Key('create-cro-fab'),heroTag:'cro-${p.id}',
+              backgroundColor:const Color(0xFF087C75),foregroundColor:Colors.white,elevation:3,
+              extendedPadding:const EdgeInsets.symmetric(horizontal:16),
+              icon:const Icon(Icons.assignment_outlined,size:19),
+              label:const Text('Créer le CRO',style:TextStyle(fontWeight:FontWeight.w800,fontSize:12.5)),
+              tooltip:'Créer un CRO pour ce patient',onPressed:()=>_openCro(create:true))),
+            const SizedBox(height:7),
+          ],
           if (p.isPostOp && p.physicallyAdmitted) ...[
-            FloatingActionButton.extended(
+            SizedBox(height:44,child:FloatingActionButton.extended(
               key: const Key('declare-discharge-fab'),
+              extendedPadding:const EdgeInsets.symmetric(horizontal:16),
               heroTag: 'discharge-${p.id}',
               backgroundColor: const Color(0xFFB4232F),
               foregroundColor: Colors.white,
               elevation: 3,
               icon: const Icon(Icons.logout_rounded),
               label: const Text('Déclarer la sortie',
-                style: TextStyle(fontWeight: FontWeight.w800)),
+                style: TextStyle(fontWeight: FontWeight.w800,fontSize:12.5)),
               tooltip: 'Vérifier les documents avant de déclarer la sortie',
               onPressed: _openDischargeVerification,
-            ),
-            const SizedBox(height: 12),
+            )),
+            const SizedBox(height:7),
           ],
-          FloatingActionButton.extended(
+          SizedBox(height:44,child:FloatingActionButton.extended(
             key:const Key('add-daily-observation-fab'),
+            extendedPadding:const EdgeInsets.symmetric(horizontal:16),
             heroTag: 'observation-${p.id}',
             backgroundColor: VColors.ink,
             foregroundColor: Colors.white,
             icon: const Icon(Icons.add_rounded),
             label: const Text('Observation quotidienne',
-              style: TextStyle(fontWeight: FontWeight.w700)),
+              style: TextStyle(fontWeight: FontWeight.w700,fontSize:12.5)),
             tooltip: 'Ajouter une observation clinique quotidienne à ce dossier',
             onPressed: () => showClinicalObservationEditor(context,p),
-          ),
+          )),
         ],
       ):null,
       floatingActionButtonLocation:FloatingActionButtonLocation.endFloat,
@@ -178,20 +196,20 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
         controller:_sectionScroll,
         // Laisser assez d'espace SOUS la dernière action pour qu'elle
         // reste entièrement accessible au-dessus des FAB persistants.
-        // Deux FAB en postopératoire (sortie + observation), sinon un seul.
-        padding: EdgeInsets.fromLTRB(18, 14, 18,
-          (p.isPostOp && p.physicallyAdmitted) ? 210 : (p.isActive||p.isProgrammed) ? 145 : 30),
+        // Réserver la place des boutons flottants, y compris le CRO.
+        padding: EdgeInsets.fromLTRB(14,10,14,
+          _canCreateCro?190:(p.isPostOp && p.physicallyAdmitted)?140:(p.isActive||p.isProgrammed)?90:24),
         children:[
           if(_shows('Synthèse')) ...[
-          VCard(color:VColors.ink,padding:const EdgeInsets.all(18),
+          VCard(color:VColors.ink,padding:const EdgeInsets.all(12),
             child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Row(children:[
                 Expanded(child:Text(p.id,style:const TextStyle(
                   color:VColors.mint,fontSize:11,fontWeight:FontWeight.w700,letterSpacing:1.2))),
                 const Icon(Icons.folder_shared_outlined,color:VColors.mint,size:20),
               ]),
-              const SizedBox(height:8),
-              Text(p.name,style:const TextStyle(color:Colors.white,fontSize:23,
+              const SizedBox(height:4),
+              Text(p.name,style:const TextStyle(color:Colors.white,fontSize:20,
                 fontWeight:FontWeight.w800)),
               const SizedBox(height:5),
               Text('${p.age == '—' ? 'Âge non renseigné' : '${p.age} ans'} · ${p.origin}',style:const TextStyle(
@@ -201,8 +219,8 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
                 Text('Né(e) le ${_date(p.birthDate!)}',
                   style:const TextStyle(color:Colors.white70,fontSize:12)),
               ],
-              const SizedBox(height:13),
-              Wrap(spacing:7,runSpacing:7,children:[
+              const SizedBox(height:7),
+              Wrap(spacing:5,runSpacing:5,children:[
                 VTag(p.stage.label,highlight:true),
                 VTag(p.insurance),
                 if(p.blockTiming=='Immédiat')const VTag('Bloc immédiat',warn:true),
@@ -220,9 +238,9 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
                 const SizedBox(width:10),
                 Expanded(child:Column(
                   crossAxisAlignment:CrossAxisAlignment.start,children:[
-                  Text(p.isOmitted?'Admission annulée · programme conservé'
-                    :p.fromBlocProgram?'Programme importé · dossier partagé'
-                    :'Dossier partagé VISCERA',
+                  Text(p.isOmitted?'Admission annulée'
+                    :p.fromBlocProgram?'Programme importé'
+                    :'Dossier partagé',
                     style:const TextStyle(fontSize:12.5,fontWeight:FontWeight.w800)),
                   const SizedBox(height:3),
                   Text(appStore.clinicalSyncState(p),
@@ -237,7 +255,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
                 key:const Key('link-existing-hospitalization'),
                 onPressed:_reconcileBloc,
                 icon:const Icon(Icons.link_rounded),
-                label:const Text('Déjà hospitalisé ? Associer au dossier existant'),
+                label:const Text('Associer au dossier existant'),
               )),
             ],
           ],
@@ -259,7 +277,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
                 style:FilledButton.styleFrom(
                   backgroundColor:VColors.ink,
                   foregroundColor:Colors.white,
-                  minimumSize:Size.fromHeight(_shows('Synthèse')?54:42),
+                  minimumSize:const Size.fromHeight(40),
                   shape:RoundedRectangleBorder(
                     borderRadius:BorderRadius.circular(13)),
                 ),
@@ -269,8 +287,8 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
                         strokeWidth:2.2,color:Colors.white))
                   :const Icon(Icons.save_rounded,size:21),
                 label:Text(_savingRecord
-                    ? 'Enregistrement en cours…' : 'Enregistrer le dossier',
-                  style:const TextStyle(fontSize:15,
+                    ? 'Enregistrement…' : 'Enregistrer le dossier',
+                  style:const TextStyle(fontSize:13,
                     fontWeight:FontWeight.w800)),
               ),
             ),
@@ -280,7 +298,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
           const SizedBox(height:11),
           VCard(
             color:VColors.softMint,
-            padding:const EdgeInsets.symmetric(horizontal:16,vertical:14),
+            padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),
             child:HospitalizationDayCounter(
               patient:p,showStartDate:true,compact:true)),
           const SizedBox(height:11),
@@ -305,7 +323,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
               child:const Row(children:[
                 Icon(Icons.notifications_active_outlined,color:Color(0xFFA45633)),
                 SizedBox(width:10),
-                Expanded(child:Text('Sortie potentielle : évaluation et validation médicales nécessaires.',
+                Expanded(child:Text('Sortie à réévaluer médicalement.',
                   style:TextStyle(fontSize:12,fontWeight:FontWeight.w700))),
               ])),
           ],
@@ -313,12 +331,13 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
           if(_section=='Synthèse') ...[
             SectionHeading('Accès rapide'),
             VCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              const Text('Choisissez une rubrique du dossier',style:TextStyle(fontSize:12,color:VColors.muted)),
-              const SizedBox(height:10),
-              Wrap(spacing:8,runSpacing:8,children:[
+              LayoutBuilder(builder:(context,c)=>Wrap(spacing:8,runSpacing:6,children:[
                 for(final name in _sections.skip(1))
-                  ActionChip(avatar:Icon(_sectionIcon(name),size:18,color:VColors.ink),label:Text(name),onPressed:()=>_selectSection(name)),
-              ]),
+                  SizedBox(width:(c.maxWidth-8)/2,child:OutlinedButton.icon(
+                    style:OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:7,vertical:7),minimumSize:const Size(0,42)),
+                    icon:Icon(_sectionIcon(name),size:18,color:VColors.ink),
+                    label:Text(name,style:const TextStyle(fontSize:12),textAlign:TextAlign.center),onPressed:()=>_selectSection(name))),
+              ])),
             ])),
             const SizedBox(height:10),
             VCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -415,9 +434,9 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
           if(p.fromBlocProgram || p.fromManualAdmission) PatientDeathPanel(key:ValueKey(p.id),patient:p),
           ],
           if(_shows('Admission')) ...[
-            SectionHeading('Admission et évaluation initiale'),
-            if(_section=='Admission'&&p.fromBlocProgram&&!p.isOmitted&&!p.isArchived) OutlinedButton.icon(onPressed:_reconcileBloc,icon:const Icon(Icons.link_rounded),label:const Text('Associer au dossier d’hospitalisation')),
-          SectionHeading('Clinique et observations',trailing:Row(
+            SectionHeading('Admission'),
+            if(_section=='Admission'&&p.fromBlocProgram&&!p.isOmitted&&!p.isArchived) OutlinedButton.icon(onPressed:_reconcileBloc,icon:const Icon(Icons.link_rounded),label:const Text('Associer au dossier')),
+          SectionHeading('Bilan initial',trailing:Row(
             mainAxisSize:MainAxisSize.min,children:[
               IconButton(onPressed:_editIdentity,
                 tooltip:'Modifier identité et couverture',
@@ -440,7 +459,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
                   borderRadius:BorderRadius.circular(12)),
                 child:const Icon(Icons.assignment_outlined,
                   color:VColors.ink,size:21)),
-              title:const Text('Observation clinique à l’admission',
+              title:const Text('Observation d’admission',
                 style:TextStyle(fontSize:14.5,fontWeight:FontWeight.w800,
                   color:VColors.ink)),
               subtitle:Text(p.hospitalizationStartDate==null
@@ -569,7 +588,6 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
           )),
           ],
           if(_shows('Bloc opératoire')) ...[
-            SectionHeading('Préparation et documents opératoires'),
           if(p.stage==CaseStage.inTheatre || p.isPostOp ||
               p.stage==CaseStage.discharged)...[
             const SizedBox(height:12),
@@ -592,24 +610,24 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
           ],
           if(_shows('Synthèse')||_section=='Bloc opératoire'||_section=='Sortie et issue') ...[
           if(p.stage!=CaseStage.notAdmitted && p.stage!=CaseStage.dischargeReady) ...[
-            SectionHeading('Actions de prise en charge'),
+            SectionHeading('Actions'),
             _actions(),
           ],
           ],
           if(_shows('Suivi clinique')) ...[
-            SectionHeading('Observations et évolution'),
-            if((p.fromBlocProgram||p.fromManualAdmission)&&(p.isPostOp||p.isArchived)) VCard(child:ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.assignment_outlined,color:VColors.ink),title:const Text('Compte rendu opératoire',style:TextStyle(fontWeight:FontWeight.w800)),subtitle:const Text('Consulter, rédiger, modifier ou partager les CRO du patient'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>OperativeRegistryPreview(hospitalId:'huim6',patientRef:p.id,patientName:p.name,operationDate:p.operativeAt.toIso8601String().substring(0,10)))))),
+            SectionHeading('Suivi clinique'),
+            if((p.fromBlocProgram||p.fromManualAdmission)&&(p.isPostOp||p.isArchived)) VCard(child:ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.assignment_outlined,color:VColors.ink),title:const Text('Compte rendu opératoire',style:TextStyle(fontWeight:FontWeight.w800)),subtitle:const Text('Consulter · Modifier · Partager'),trailing:const Icon(Icons.chevron_right),onTap:()=>_openCro())),
           const SizedBox(height:10),
           VCard(
             padding:const EdgeInsets.symmetric(horizontal:14,vertical:6),
             child:ExpansionTile(
               key:const Key('patient-daily-observations'),
-              initiallyExpanded:true,
+              initiallyExpanded:_section=='Tout le dossier',
               tilePadding:EdgeInsets.zero,
               childrenPadding:const EdgeInsets.only(bottom:12),
               expandedAlignment:Alignment.topLeft,
               title:Row(children:[
-                const Expanded(child:Text('Observations cliniques actuelles',
+                const Expanded(child:Text('Observations quotidiennes',
                   style:TextStyle(fontSize:14,fontWeight:FontWeight.w800,
                     color:VColors.ink))),
                 const SizedBox(width:8),
@@ -631,8 +649,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
                           color:VColors.background,
                           borderRadius:BorderRadius.circular(12)),
                         child:const Text(
-                          'Aucune note quotidienne. Utilisez « Observation quotidienne » '
-                          'pour enregistrer le prochain examen.',
+                          'Aucune note quotidienne.',
                           style:TextStyle(fontSize:12,color:VColors.muted))),
                     for(final note in currentObservationsFor(p))
                       Padding(
@@ -664,7 +681,6 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
           if(p.stage==CaseStage.inTheatre || p.isPostOp ||
               p.stage==CaseStage.discharged) ...[
             const SizedBox(height:12),
-            SectionHeading('Événements postopératoires'),
             PostoperativeEventsCard(patient:p,
               readOnly:p.stage==CaseStage.discharged),
           ],
@@ -706,7 +722,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
           ],
           ],
           if(_shows('Bilans et scores')) ...[
-            SectionHeading('Évaluations et aide clinique'),
+            SectionHeading('Bilans et scores'),
           const SizedBox(height:11),
           SizedBox(width:double.infinity,child:FilledButton.tonalIcon(
             key:const Key('open-clinical-score-forms'),
@@ -716,10 +732,13 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
             label:const Text('Scores cliniques et bilans biologiques'),
           )),
           const SizedBox(height:14),
-          SectionHeading('Suivi biologique · CRP et procalcitonine'),
-          CrpTrendCard(patient:p,compact:true),
-          const SizedBox(height:10),
-          PctTrendCard(patient:p,compact:true),
+          if(_section=='Tout le dossier') ...[
+            CrpTrendCard(patient:p,compact:true),
+            const SizedBox(height:8),PctTrendCard(patient:p,compact:true),
+          ]else VCard(padding:const EdgeInsets.symmetric(horizontal:12,vertical:4),child:ExpansionTile(
+            key:const PageStorageKey('patient-biological-trends'),tilePadding:EdgeInsets.zero,
+            title:const Text('CRP et procalcitonine',style:TextStyle(fontWeight:FontWeight.w700,fontSize:13)),
+            children:[CrpTrendCard(patient:p,compact:true),const SizedBox(height:8),PctTrendCard(patient:p,compact:true)])),
           const SizedBox(height:12),
           const SizedBox(height:8),
           SizedBox(width:double.infinity,child:FilledButton(
@@ -732,12 +751,12 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
             style:FilledButton.styleFrom(
               backgroundColor:const Color(0xFF0E5260),
               foregroundColor:Colors.white,
-              padding:const EdgeInsets.symmetric(horizontal:16,vertical:17),
+              padding:const EdgeInsets.symmetric(horizontal:12,vertical:9),
               shape:RoundedRectangleBorder(
                 borderRadius:BorderRadius.circular(16))),
             child:Row(children:[
               Container(
-                width:43,height:43,
+                width:32,height:32,
                 decoration:BoxDecoration(
                   color:const Color(0xFF247A82),
                   borderRadius:BorderRadius.circular(13)),
@@ -747,12 +766,9 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
               const Expanded(child:Column(
                 crossAxisAlignment:CrossAxisAlignment.start,children:[
                   Text('Assistant clinique',
-                    style:TextStyle(fontSize:16,
+                    style:TextStyle(fontSize:14,
                       fontWeight:FontWeight.w900,color:Colors.white)),
-                  SizedBox(height:4),
-                  Text('Hypothèses · Scores · Sources médicales',
-                    style:TextStyle(fontSize:11.5,
-                      color:Color(0xFFD7F3F2))),
+                  Text('Aide à la décision',style:TextStyle(fontSize:11,color:Color(0xFFD7F3F2))),
                 ],
               )),
               const Icon(Icons.arrow_forward_ios_rounded,
@@ -778,7 +794,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
   );
 
   Widget _factCard(IconData icon,String label,String value,{VoidCallback? onTap})=>VCard(
-    onTap:onTap,padding:const EdgeInsets.all(13),
+    onTap:onTap,padding:const EdgeInsets.all(9),
     child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[
         Icon(icon,color:VColors.ink,size:20),
@@ -787,7 +803,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
           const Icon(Icons.edit_outlined,color:VColors.muted,size:16),
         ],
       ]),
-      const SizedBox(height:7),
+      const SizedBox(height:4),
       Text(label,style:const TextStyle(fontSize:11,color:VColors.muted)),
       const SizedBox(height:4),
       Text(value,maxLines:2,overflow:TextOverflow.ellipsis,
@@ -799,10 +815,10 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
   /// Note d'admission en lecture verticale, sans colonne de texte étroite.
   Widget _clinical(String label, String value,
       {IconData icon=Icons.notes_outlined,bool emphasized=false}) => Padding(
-    padding:const EdgeInsets.only(bottom:9),
+    padding:const EdgeInsets.only(bottom:6),
     child:Container(
       width:double.infinity,
-      padding:const EdgeInsets.fromLTRB(14,13,14,14),
+      padding:const EdgeInsets.fromLTRB(10,9,10,9),
       decoration:BoxDecoration(
         color:emphasized?VColors.softMint:VColors.background,
         borderRadius:BorderRadius.circular(12),
@@ -818,7 +834,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
             const SizedBox(height:6),
             SelectableText(value.trim().isEmpty
                 ? 'Non renseigné' : value.trim(),
-              style:TextStyle(fontSize:14,height:1.5,
+              style:TextStyle(fontSize:13.5,height:1.4,
                 color:value.trim().isEmpty?VColors.muted:VColors.ink)),
           ])),
       ]),
