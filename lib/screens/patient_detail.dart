@@ -19,6 +19,7 @@ import '../voice_dictation.dart';
 import '../manual_admission_service.dart';
 import '../patient_program_link_candidates.dart';
 import '../specialist_opinions.dart';
+import 'patient_death_panel.dart';
 
 class PatientDetailPage extends StatefulWidget {
   const PatientDetailPage({super.key,required this.patient});
@@ -204,6 +205,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
               )),
             ],
           ],
+          if(p.fromBlocProgram || p.fromManualAdmission) PatientDeathPanel(key:ValueKey(p.id),patient:p),
           const SizedBox(height:11),
           Tooltip(
             message:'Enregistrer les modifications du dossier patient dans VISCERA',
