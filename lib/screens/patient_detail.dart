@@ -122,7 +122,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
       appBar:AppBar(
         title:const VisceraPageTitle('Dossier patient'),
         backgroundColor:VColors.background,surfaceTintColor:Colors.transparent,
-        bottom:PreferredSize(preferredSize:const Size.fromHeight(52),child:Padding(
+        bottom:PreferredSize(preferredSize:const Size.fromHeight(58),child:Padding(
           padding:const EdgeInsets.fromLTRB(18,0,18,8),
           child:Container(padding:const EdgeInsets.symmetric(horizontal:12),
             decoration:BoxDecoration(color:VColors.softMint,borderRadius:BorderRadius.circular(12)),
@@ -401,12 +401,6 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
             ),
           ])),
           ],
-          if(_shows('Synthèse')||_section=='Bloc opératoire'||_section=='Sortie et issue') ...[
-          if(p.stage!=CaseStage.notAdmitted && p.stage!=CaseStage.dischargeReady) ...[
-            SectionHeading('Actions de prise en charge'),
-            _actions(),
-          ],
-          ],
           if(_section=='Synthèse'||_section=='Tout le dossier'||_section=='Sortie et issue') ...[
           if(p.fromBlocProgram || p.fromManualAdmission) PatientDeathPanel(key:ValueKey(p.id),patient:p),
           ],
@@ -523,6 +517,24 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
               ],
             ),
           ),
+          if(p.fromBlocProgram && p.stage!=CaseStage.discharged)...[
+            const SizedBox(height:18),
+            const Divider(),
+            OutlinedButton.icon(
+              key:Key(p.isOmitted?'restore-program-admission':'omit-program-admission'),
+              onPressed:()=>_setProgramOmitted(!p.isOmitted),
+              icon:Icon(p.isOmitted?Icons.undo_rounded:Icons.person_off_outlined),
+              label:Text(p.isOmitted
+                ? 'Rétablir l’admission automatique'
+                : 'Le patient n’a pas été réellement admis'),
+              style:OutlinedButton.styleFrom(
+                foregroundColor:p.isOmitted?VColors.ink:const Color(0xFFB4232F),
+                minimumSize:const Size(double.infinity,48)),
+            ),
+            const SizedBox(height:12),
+          ],
+          ],
+          if(_shows('Admission')||_section=='Bloc opératoire') ...[
           SectionHeading('Documents et vérifications'),
           VCard(child:ExpansionTile(
             key:const Key('patient-admission-documents'),
@@ -544,22 +556,6 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
                   readOnly:p.stage==CaseStage.discharged),
             ],
           )),
-          if(p.fromBlocProgram && p.stage!=CaseStage.discharged)...[
-            const SizedBox(height:18),
-            const Divider(),
-            OutlinedButton.icon(
-              key:Key(p.isOmitted?'restore-program-admission':'omit-program-admission'),
-              onPressed:()=>_setProgramOmitted(!p.isOmitted),
-              icon:Icon(p.isOmitted?Icons.undo_rounded:Icons.person_off_outlined),
-              label:Text(p.isOmitted
-                ? 'Rétablir l’admission automatique'
-                : 'Le patient n’a pas été réellement admis'),
-              style:OutlinedButton.styleFrom(
-                foregroundColor:p.isOmitted?VColors.ink:const Color(0xFFB4232F),
-                minimumSize:const Size(double.infinity,48)),
-            ),
-            const SizedBox(height:12),
-          ],
           ],
           if(_shows('Bloc opératoire')) ...[
             SectionHeading('Préparation et documents opératoires'),
@@ -581,6 +577,12 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
                   readOnly:p.stage==CaseStage.discharged),
               ],
             )),
+          ],
+          ],
+          if(_shows('Synthèse')||_section=='Bloc opératoire'||_section=='Sortie et issue') ...[
+          if(p.stage!=CaseStage.notAdmitted && p.stage!=CaseStage.dischargeReady) ...[
+            SectionHeading('Actions de prise en charge'),
+            _actions(),
           ],
           ],
           if(_shows('Suivi clinique')) ...[
