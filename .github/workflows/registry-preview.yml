@@ -1,0 +1,22 @@
+name: VISCERA — aperçu registre CRO
+on:
+  push:
+    branches: ['feature/registre-cro-preview']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter test test/operative_registry_preview_test.dart
+      - run: flutter build web --release --target lib/main_registry_preview.dart
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VISCERA-registre-CRO-web-preview
+          path: build/web
