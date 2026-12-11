@@ -19,6 +19,8 @@ dependencies:
   timezone: 0.10.1
   url_launcher: 6.3.2
   share_plus: 10.1.4
+  pdf: 3.13.1
+  archive: 4.7.1
 
 dev_dependencies:
   flutter_test:
