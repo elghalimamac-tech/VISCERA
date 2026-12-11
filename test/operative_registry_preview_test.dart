@@ -16,7 +16,7 @@ void main() {
     await tester.tap(find.text('Ajouter au registre fictif'));
     await tester.pumpAndSettle();
     expect(find.text('Cas fictif 1 · Cœlioscopie'), findsOneWidget);
-    await tester.tap(find.byTooltip('Consulter le projet'));
+    await tester.tap(find.byTooltip('Consulter ou modifier le CRO'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mettre à jour le cas fictif'));
     await tester.pumpAndSettle();
