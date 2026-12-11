@@ -58,7 +58,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 780));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final patient = patientSample();
-    await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient)));
+    await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient,initialSection:'Tout le dossier')));
     await dismissDischargeReminder(tester);
 
     final edit=find.byKey(const Key('edit-surgery-details'));
@@ -87,7 +87,7 @@ void main() {
     // L'écran doit présenter uniquement l'emplacement du stade courant.
     expect(patient.beforeBox, '03');
     expect(patient.currentBox, '0105');
-    await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient)));
+    await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient,initialSection:'Tout le dossier')));
     expect(find.text('Unité / box'), findsOneWidget);
     expect(find.text('HDJM 0 · 0105'), findsOneWidget);
     expect(find.text('Avant le bloc'), findsNothing);
@@ -102,7 +102,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 780));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final patient = patientSample()..stage = CaseStage.preoperative;
-    await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient)));
+    await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient,initialSection:'Tout le dossier')));
     await tester.ensureVisible(find.text('Responsable'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Responsable'));
@@ -118,7 +118,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final patient = patientSample()..stage = CaseStage.preoperative;
     expect(patient.canConfirmTheatreEntry,isFalse);
-    await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient)));
+    await tester.pumpWidget(MaterialApp(home:PatientDetailPage(patient:patient,initialSection:'Tout le dossier')));
     final entry=find.byKey(const Key('confirm-theatre-entry'));
     await tester.scrollUntilVisible(entry, 400,
       scrollable:find.byType(Scrollable).first);
@@ -140,7 +140,7 @@ void main() {
           viewPadding: EdgeInsets.only(bottom:36),
           padding: EdgeInsets.only(bottom:36),
         ),
-        child: PatientDetailPage(patient:patient),
+        child: PatientDetailPage(patient:patient,initialSection:'Tout le dossier'),
       ),
     ));
     await dismissDischargeReminder(tester);
