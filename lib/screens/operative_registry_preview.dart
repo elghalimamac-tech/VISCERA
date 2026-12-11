@@ -19,7 +19,7 @@ final _choices = <String, List<String>>{
   'ASA': ['I', 'II', 'III', 'IV', 'V', 'Non renseigné'],
   'Contexte': ['Programmé', 'Urgence'],
   'Intervention': [..._templates.keys],
-  'Anesthésie': ['Générale', 'Locorégionale', 'Autre'],
+  'Anesthésie': ['Générale', 'Rachianesthésie', 'Locorégionale', 'Locale', 'Autre'],
   'Voie d’abord': ['Cœlioscopie', 'Laparotomie', 'Robot-assistée', 'Conversion', 'Abord cervical', 'Abord inguinal', 'Autre'],
   'Drainage': ['Oui', 'Non', 'Non renseigné'],
   'Latéralité': ['Droite', 'Gauche', 'Bilatérale', 'Non applicable', 'Non renseigné'],
@@ -45,6 +45,17 @@ const _templates = <String, List<String>>{
   'Sleeve gastrectomie': ['Calibrage gastrique', 'Libération gastrique', 'Agrafage', 'Hémostase de la tranche', 'Extraction'],
   'Thyroïdectomie totale': ['Structures identifiées', 'Pédicules thyroïdiens', 'Résection'],
   'Raphie de perforation gastroduodénale': ['Siège et taille de la perforation', 'Aspect des berges', 'Épanchement / abcès', 'Biopsie', 'Raphie', 'Épiplooplastie', 'Toilette péritonéale'],
+  'Hémicolectomie gauche': ['Bilan d’exploration oncologique', 'Stomie préexistante', 'Pédicules et curage', 'Structures identifiées', 'Mobilisation colique', 'Résection', 'Anastomose : type et technique', 'Épreuve d’étanchéité'],
+  'Colectomie totale': ['Bilan d’exploration oncologique', 'Pédicules et curage', 'Mobilisation colique', 'Résection', 'Anastomose : type et technique', 'Extraction'],
+  'Coloproctectomie totale': ['Bilan d’exploration oncologique', 'Pédicules et curage', 'Résection', 'Réservoir iléal', 'Temps périnéal', 'Anastomose iléoanale', 'Stomie', 'Gestes associés'],
+  'Hernie inguinale — TEP': ['Latéralité', 'Espace extrapéritonéal', 'Type et contenu herniaires', 'Sac et structures identifiées', 'Prothèse : matériau et dimensions', 'Fixation de la prothèse'],
+  'Hernie ombilicale par plaque': ['Siège et contenu pariétaux', 'Nombre et taille des orifices', 'Fermeture du défect', 'Prothèse : matériau et dimensions', 'Fixation de la prothèse'],
+  'Splénectomie totale': ['Aspect de la rate et adhérences', 'Pédicule splénique', 'Résection', 'Gestes associés'],
+  'Cytoréduction et CHIP': ['Exploration péritonéale', 'Sites de péritonectomie', 'Organes réséqués', 'Technique CHIP', 'Durée de CHIP', 'Sites de drainage'],
+  'Double dérivation biliodigestive et gastro-jéjunale': ['Bilan d’exploration oncologique', 'Montage digestif', 'Anastomose biliaire', 'Anastomose digestive', 'Prélèvements bactériologiques'],
+  'Kyste hydatique hépatique': ['Nombre, siège et taille des kystes', 'Contenu et communication des kystes', 'Fistule biliaire', 'Geste sur les kystes', 'Cholangiographie', 'Gestes associés'],
+  'Amputation abdominopérinéale': ['Bilan d’exploration oncologique', 'Pédicules et curage', 'Structures identifiées', 'Temps abdominal', 'Temps périnéal', 'Stomie'],
+  'Hartmann': ['Exploration et contamination', 'Motif de conversion', 'Pédicules et curage', 'Structures identifiées', 'Résection', 'Stomie', 'Toilette péritonéale'],
   'Autre': [],
 };
 final _specificFields = _templates.values.expand((v) => v).toSet().toList();
@@ -56,6 +67,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
   int _section = 0;
   int _view = 0;
   int _revision = 0;
+  int? _recordIndex;
   List<String> get _activeSpecific => _templates[_values['Intervention']] ?? const [];
   List<String> get _mandatory => [..._required, if (_activeSpecific.contains('Latéralité')) 'Latéralité'];
   int get _filled => _mandatory.where(_isFilled).length;
@@ -66,6 +78,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
   String _value(String key) => (_values[key]?.trim().isNotEmpty ?? false)
       ? _values[key]!.trim() : 'Non renseigné';
   void _example() => setState(() {
+    _recordIndex = null;
     _values.clear();
     _values.addAll({
       'Indication': 'Lithiase vésiculaire symptomatique (exemple fictif)',
@@ -109,7 +122,13 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
       return;
     }
     setState(() {
-      _records.add(Map<String, String>.from(_values));
+      final snapshot = Map<String, String>.from(_values);
+      if (_recordIndex == null) {
+        _records.add(snapshot);
+        _recordIndex = _records.length - 1;
+      } else {
+        _records[_recordIndex!] = snapshot;
+      }
       _view = 2;
     });
   }
@@ -181,15 +200,14 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
               }), child: Text(_section < names.length - 1 ? 'Suivant' : 'Générer le CRO')),
             ]),
           ] else if (_view == 1) ...[
-            Card(child: Padding(padding: const EdgeInsets.all(18),
-              child: SelectableText(_report))),
-            const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
               OutlinedButton.icon(onPressed: () => _copy(_report),
                   icon: const Icon(Icons.copy), label: const Text('Copier le projet')),
               FilledButton.icon(onPressed: _save, icon: const Icon(Icons.save_outlined),
-                  label: const Text('Ajouter au registre fictif')),
+                  label: Text(_recordIndex == null ? 'Ajouter au registre fictif' : 'Mettre à jour le cas fictif')),
             ]),
+            const SizedBox(height: 12),
+            Card(child: Padding(padding: const EdgeInsets.all(18), child: SelectableText(_report))),
           ] else ...[
             Text('Activité de démonstration', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 10),
@@ -206,6 +224,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
                 trailing: IconButton(icon: const Icon(Icons.visibility_outlined),
                   tooltip: 'Consulter le projet',
                   onPressed: () => setState(() {
+                    _recordIndex = entry.key;
                     _values..clear()..addAll(entry.value);
                     _revision++;
                     _view = 1;
@@ -216,7 +235,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
             OutlinedButton.icon(onPressed: _records.isEmpty ? null : () => _copy(_csv),
                 icon: const Icon(Icons.table_chart_outlined), label: const Text('Copier CSV fictif')),
             TextButton(onPressed: () => setState(() {
-              _values.clear(); _revision++; _section = 0; _view = 0;
+              _recordIndex = null; _values.clear(); _revision++; _section = 0; _view = 0;
             }), child: const Text('Nouvelle saisie fictive')),
           ],
         ]),
@@ -239,7 +258,7 @@ class _OperativeRegistryPreviewState extends State<OperativeRegistryPreview> {
             key: ValueKey('$_revision-$field'),
             initialValue: _values[field], isExpanded: true,
             decoration: InputDecoration(labelText: label),
-            items: options.map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+            items: options.map((v) => DropdownMenuItem(value: v, child: Text(v, overflow: TextOverflow.ellipsis))).toList(),
             onChanged: (v) => setState(() {
               if (field == 'Intervention' && v != _values[field]) {
                 for (final key in _specificFields) { _values.remove(key); }
