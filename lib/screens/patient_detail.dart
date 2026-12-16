@@ -21,6 +21,7 @@ import '../patient_program_link_candidates.dart';
 import '../specialist_opinions.dart';
 import 'patient_death_panel.dart';
 import 'operative_registry_preview.dart';
+import 'transfusion_page.dart';
 
 class PatientDetailPage extends StatefulWidget {
   const PatientDetailPage({super.key,required this.patient,this.initialSection='Synthèse'});
@@ -32,7 +33,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
   PatientCase get p=>widget.patient;
   bool _savingRecord = false;
   int _clinicalAiHistoryReload = 0;
-  static const _sections=['Synthèse','Admission','Bloc opératoire','Suivi clinique','Bilans et scores','Sortie et issue','Tout le dossier'];
+  static const _sections=['Synthèse','Admission','Bloc opératoire','Suivi clinique','Bilans et scores','Transfusion','Sortie et issue','Tout le dossier'];
   late String _section;
   final _sectionScroll=ScrollController();
   bool get _canCreateCro=>p.isPostOp && p.physicallyAdmitted && !p.isOmitted && (p.fromBlocProgram||p.fromManualAdmission);
@@ -49,6 +50,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
     'Bloc opératoire'=>Icons.medical_services_outlined,
     'Suivi clinique'=>Icons.event_note_outlined,
     'Bilans et scores'=>Icons.science_outlined,
+    'Transfusion'=>Icons.bloodtype_outlined,
     'Sortie et issue'=>Icons.logout_rounded,
     _=>Icons.view_list_outlined,
   };
@@ -563,6 +565,18 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
             ),
             const SizedBox(height:12),
           ],
+          ],
+          if(_shows('Synthèse') || _section=='Transfusion') ...[
+            VCard(child:ListTile(
+              key:const Key('patient-transfusion-folder'),
+              contentPadding:EdgeInsets.zero,
+              leading:const Icon(Icons.bloodtype_outlined,color:VColors.ink),
+              title:const Text('Dossier transfusionnel',style:TextStyle(fontWeight:FontWeight.w800)),
+              subtitle:const Text('Demandes de sang · documents · suivi par PSL'),
+              trailing:const Icon(Icons.chevron_right),
+              onTap:(p.fromBlocProgram||p.fromManualAdmission)?()=>Navigator.push(context,
+                MaterialPageRoute(builder:(_)=>TransfusionPage(patient:p))):null,
+            )),
           ],
           if(_shows('Admission')||_section=='Bloc opératoire') ...[
           SectionHeading('Documents et vérifications'),
@@ -1642,3 +1656,4 @@ class FlexibleClinicalEditor extends StatelessWidget {
   final List<TextEditingController> controllers; final List<String> labels;final VoidCallback onSave;
   @override Widget build(BuildContext context)=>SizedBox(height:MediaQuery.of(context).size.height*.68,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Modifier le dossier',style:TextStyle(fontSize:21,fontWeight:FontWeight.w800)),const SizedBox(height:15),Expanded(child:ListView(children:List.generate(controllers.length,(i)=>Padding(padding:const EdgeInsets.only(bottom:12),child:VoiceClinicalField(controller:controllers[i],label:labels[i],maxLines:i==0?2:4))))),const SizedBox(height:8),SizedBox(width:double.infinity,child:ElevatedButton(onPressed:onSave,child:const Text('Enregistrer les modifications')))]));
 }
+
