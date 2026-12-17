@@ -37,6 +37,9 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
   late String _section;
   final _sectionScroll=ScrollController();
   bool get _canCreateCro=>p.isPostOp && p.physicallyAdmitted && !p.isOmitted && (p.fromBlocProgram||p.fromManualAdmission);
+  void _openTransfusion(){
+    Navigator.push(context,MaterialPageRoute(builder:(_)=>TransfusionPage(patient:p)));
+  }
   void _openCro({bool create=false}){
     Navigator.push(context,MaterialPageRoute(builder:(_)=>OperativeRegistryPreview(
       hospitalId:'huim6',patientRef:p.id,patientName:p.name,
@@ -130,6 +133,15 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
     builder:(context,_)=>Scaffold(
       appBar:AppBar(
         title:const VisceraPageTitle('Dossier patient'),
+        actions:[
+          if(p.fromBlocProgram||p.fromManualAdmission)
+            IconButton(
+              key:const Key('patient-transfusion-action'),
+              tooltip:'Demande de sang · dossier transfusionnel',
+              icon:const Icon(Icons.bloodtype_outlined,color:Color(0xFFB4232F)),
+              onPressed:_openTransfusion,
+            ),
+        ],
         backgroundColor:VColors.background,surfaceTintColor:Colors.transparent,
         bottom:PreferredSize(preferredSize:const Size.fromHeight(58),child:Padding(
           padding:const EdgeInsets.fromLTRB(18,0,18,8),
@@ -574,8 +586,7 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
               title:const Text('Dossier transfusionnel',style:TextStyle(fontWeight:FontWeight.w800)),
               subtitle:const Text('Demandes de sang · documents · suivi par PSL'),
               trailing:const Icon(Icons.chevron_right),
-              onTap:(p.fromBlocProgram||p.fromManualAdmission)?()=>Navigator.push(context,
-                MaterialPageRoute(builder:(_)=>TransfusionPage(patient:p))):null,
+              onTap:(p.fromBlocProgram||p.fromManualAdmission)?_openTransfusion:null,
             )),
           ],
           if(_shows('Admission')||_section=='Bloc opératoire') ...[
