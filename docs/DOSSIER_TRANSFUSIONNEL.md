@@ -11,8 +11,19 @@ Les dossiers archivés sont consultables. L'enregistrement exige une session
 approuvée et le cloisonnement HUIM6, avec historique serveur des modifications
 et contrôle de version sur les mises à jour.
 
+## Vérification et envoi
+Deux cases explicites par demande : vérification des documents effectuée et
+envoi réel confirmé par le soignant. Elles sont indépendantes des alertes ;
+cocher l'une ne coche jamais l'autre. L'envoi n'est pas déclenché par l'application.
+Chaque confirmation est horodatée côté serveur avec l'identité authentifiée.
+Une modification des données de prescription réinitialise les deux cases dans
+l'éditeur ; une modification des informations de contrôle réinitialise la
+vérification des documents. Les versions précédentes restent dans le journal
+serveur. Brouillon devient Transmise lorsque l'envoi est confirmé ; les états
+ultérieurs (livraison, clôture, annulation) sont conservés.
+
 ## Avant mise en service
-- Appliquer la migration 20261216193000 sur un environnement de test Supabase.
+- Appliquer la migrations 20261216193000 puis 20261217010000 sur un environnement de test Supabase.
 - Tester avec des dossiers fictifs : personnel approuvé vs non approuvé,
   absence de session, deux patients distincts, édition concurrente, lien
   MANUAL/BLOC créé après une première demande.
