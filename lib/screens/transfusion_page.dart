@@ -83,10 +83,13 @@ class _TransfusionPageState extends State<TransfusionPage> {
               Text(product.value, style: Theme.of(context).textTheme.titleMedium),
               for (final r in rows.where((r) => r.product == product.key))
                 Card(child: ListTile(
+                  isThreeLine: true,
                   onTap: () => _open(r),
                   leading: const Icon(Icons.bloodtype_outlined),
                   title: Text('${r.quantity} unité(s) · ${transfusionStatuses[r.status]}'),
                   subtitle: Text('${_displayDate(r.createdAt)} · ${transfusionUrgencies[r.row['urgency']] ?? ''}\n'
+                     'Documents : ${r.documentsVerified ? 'vérification effectuée' : 'à vérifier'} · '
+                     'Envoi : ${r.requestSent ? 'confirmé' : 'non confirmé'}\n'
                      '${r.warnings.length == 0 ? 'Contrôles documentaires renseignés' : '${r.warnings.length} point(s) à vérifier'}'),
                   trailing: const Icon(Icons.chevron_right),
                 )),
@@ -152,6 +155,20 @@ class _TransfusionEditorState extends State<_TransfusionEditor> {
     ..._details, for (final e in _controllers.entries) e.key: e.value.text.trim(),
   };
 
+  void _invalidateDocuments() {
+    _details['documentsVerified'] = false;
+  }
+
+  void _setSent(bool sent) {
+    _details['requestSent'] = sent;
+    _status = transfusionTransmissionStatus(_status, sent);
+  }
+
+  void _invalidatePrescription() {
+    _invalidateDocuments();
+    _setSent(false);
+  }
+
   Widget _field(String key, String label, {bool multiline = false, bool mandatory = false, String? hint, bool date = false}) {
     final c = _controllers.putIfAbsent(key,
       () => TextEditingController(text: (_details[key] ?? '').toString()));
@@ -167,6 +184,12 @@ class _TransfusionEditorState extends State<_TransfusionEditor> {
         return null;
       },
       onChanged: (_) => setState(() {
+        if (const {'indication', 'prescriber', 'qualifications', 'requestedFor', 'otherProduct'}.contains(key)) {
+          _invalidatePrescription();
+        } else if (const {'documentRefs', 'date1', 'sample1', 'date2', 'sample2',
+            'raiDate', 'raiRef', 'raiComment', 'navetteRef', 'followupRef'}.contains(key)) {
+          _invalidateDocuments();
+        }
         if (key == 'sample1' || key == 'date1') _details['lab1'] = false;
         if (key == 'sample2' || key == 'date2') _details['lab2'] = false;
         if (key == 'raiDate' || key == 'raiRef' || key == 'raiComment') _details['raiReviewed'] = false;
@@ -177,7 +200,7 @@ class _TransfusionEditorState extends State<_TransfusionEditor> {
   Widget _choice(String label, Map<String,String> values, String? current,
       ValueChanged<String> onChange, {bool disabled = false}) => Padding(
     padding: const EdgeInsets.only(bottom: 10), child: DropdownButtonFormField<String>(
-      isExpanded: true, initialValue: values.containsKey(current) ? current : null,
+      key: ValueKey('$label:$current'), isExpanded: true, initialValue: values.containsKey(current) ? current : null,
       decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
       items: values.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis))).toList(),
       onChanged: widget.readOnly || _saving || disabled ? null : (v) { if (v != null) setState(() => onChange(v)); },
@@ -185,14 +208,17 @@ class _TransfusionEditorState extends State<_TransfusionEditor> {
   );
   Widget _check(String key, String label) => CheckboxListTile(
     contentPadding: EdgeInsets.zero, title: Text(label), value: _details[key] == true,
-    onChanged: widget.readOnly || _saving ? null : (v) => setState(() => _details[key] = v == true),
+    onChanged: widget.readOnly || _saving ? null : (v) => setState(() {
+      _details[key] = v == true;
+      _invalidateDocuments();
+    }),
   );
 
   Widget _determination(int n) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Text(n == 1 ? '1re détermination' : '2e détermination', style: const TextStyle(fontWeight: FontWeight.bold)),
     const SizedBox(height: 8),
     _choice('Groupe ABO / RhD', {for (final g in bloodGroups) g:g}, _details['group$n'] as String?,
-      (v) { _details['group$n'] = v; _details['lab$n'] = false; }),
+      (v) { _details['group$n'] = v; _details['lab$n'] = false; _invalidateDocuments(); }),
     _field('date$n', 'Date du prélèvement', hint: 'AAAA-MM-JJ', date: true),
     _field('sample$n', 'Référence du prélèvement / compte rendu'),
     _check('lab$n', 'Résultat vérifié sur le document du laboratoire'),
@@ -244,18 +270,25 @@ class _TransfusionEditorState extends State<_TransfusionEditor> {
         const SizedBox(height: 14),
         Text('Prescription', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
-        _choice('Type de PSL', transfusionProducts, _product, (v) => _product = v, disabled: widget.request != null),
+        _choice('Type de PSL', transfusionProducts, _product, (v) { _product = v; _invalidatePrescription(); }, disabled: widget.request != null),
         if (_product == 'AUTRE') _field('otherProduct', 'Préciser le PSL', mandatory: true),
         TextFormField(controller: _quantity, enabled: !widget.readOnly && !_saving,
+          onChanged: (_) => setState(_invalidatePrescription),
           keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Nombre d’unités demandées', border: OutlineInputBorder()),
           validator: (value) { final n = int.tryParse(value?.trim() ?? ''); return n == null || n < 1 || n > 2147483647 ? 'Nombre entier positif requis' : null; }),
         const SizedBox(height: 10),
-        _choice('Urgence', transfusionUrgencies, _urgency, (v) => _urgency = v),
+        _choice('Urgence', transfusionUrgencies, _urgency, (v) { _urgency = v; _invalidatePrescription(); }),
         _field('indication', 'Indication / contexte clinique', multiline: true, mandatory: true),
         _field('prescriber', 'Médecin prescripteur', mandatory: true),
         _field('qualifications', 'Qualifications / transformations prescrites'),
         _field('requestedFor', 'Date prévue', hint: 'AAAA-MM-JJ', date: true),
-        _choice('État administratif de la demande', transfusionStatuses, _status, (v) => _status = v),
+        _choice('État administratif de la demande', {
+          for (final entry in transfusionStatuses.entries)
+            if (entry.key != 'Transmise' || _details['requestSent'] == true || _status == 'Transmise')
+              entry.key: entry.value,
+        }, _status, (v) {
+          _status = transfusionTransmissionStatus(v, _details['requestSent'] == true);
+        }),
         if (_status == 'Annulee') _field('cancellation', 'Motif d’annulation', mandatory: true),
         const Divider(height: 28),
         Text('Documents à contrôler', style: Theme.of(context).textTheme.titleLarge),
@@ -268,7 +301,7 @@ class _TransfusionEditorState extends State<_TransfusionEditor> {
         _determination(2),
         _choice('RAI · Recherche d’agglutinines irrégulières',
           const {'Pending':'En attente', 'Negative':'Négative', 'Positive':'Positive'},
-          _details['rai'] as String?, (v) { _details['rai'] = v; _details['raiReviewed'] = false; }),
+          _details['rai'] as String?, (v) { _details['rai'] = v; _details['raiReviewed'] = false; _invalidateDocuments(); }),
         _field('raiDate', 'Date du prélèvement RAI', hint: 'AAAA-MM-JJ', date: true),
         _field('raiRef', 'Référence du compte rendu RAI'),
         _field('raiComment', 'Anticorps identifiés / avis du laboratoire', multiline: true),
@@ -286,6 +319,33 @@ class _TransfusionEditorState extends State<_TransfusionEditor> {
         if (warnings.isEmpty) const Text('Aucun champ documentaire manquant selon cette liste.'),
         for (final warning in warnings) Padding(padding: const EdgeInsets.only(bottom: 4),
           child: Text('• $warning', style: TextStyle(color: Theme.of(context).colorScheme.error))),
+        const Divider(height: 28),
+        Text('Vérification et envoi', style: Theme.of(context).textTheme.titleLarge),
+        CheckboxListTile(
+          key: const Key('transfusion-documents-verified'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Vérification des documents effectuée'),
+          subtitle: const Text('Les écarts éventuels restent signalés ci-dessus.'),
+          value: _details['documentsVerified'] == true,
+          onChanged: widget.readOnly || _saving ? null :
+            (v) => setState(() => _details['documentsVerified'] = v == true),
+        ),
+        CheckboxListTile(
+          key: const Key('transfusion-request-sent'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Envoi de la demande effectué'),
+          subtitle: const Text('À cocher après l’envoi réel au service de transfusion. Aucun envoi automatique.'),
+          value: _details['requestSent'] == true,
+          onChanged: widget.readOnly || _saving ? null :
+            (v) => setState(() => _setSent(v == true)),
+        ),
+        _field('transmissionReference', 'Destinataire / canal / référence d’envoi (facultatif)'),
+        if (_details['documentsVerified'] == true && widget.request?.documentsVerified == true &&
+            widget.request?.row['documents_verified_at'] is String)
+          Text('Dernière vérification enregistrée : ${_displayDate(widget.request!.row['documents_verified_at'] as String)}'),
+        if (_details['requestSent'] == true && widget.request?.requestSent == true &&
+            widget.request?.row['request_sent_at'] is String)
+          Text('Dernière confirmation d’envoi : ${_displayDate(widget.request!.row['request_sent_at'] as String)}'),
         const SizedBox(height: 8),
         const Text('Ce suivi ne constitue ni une validation de compatibilité, ni une autorisation de transfuser. '
           'Appliquer les contrôles, prescriptions et procédures du service de transfusion, y compris en urgence.'),
