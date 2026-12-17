@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:viscera/transfusion_requests.dart';
+import 'package:viscera/models.dart';
 
 void main() {
   Map<String, dynamic> complete() => {
@@ -9,6 +10,17 @@ void main() {
     'rai':'Negative', 'raiRef':'LAB3', 'raiDate':'2026-12-15', 'raiReviewed':true,
   };
 
+  test('demandes possibles à chaque étape du parcours clinique actif', () {
+    for (final stage in [CaseStage.scheduled, CaseStage.preoperative,
+        CaseStage.inTheatre, CaseStage.postoperative, CaseStage.dischargeReady]) {
+      expect(canCreateTransfusionRequest(stage, serverRecord:true), isTrue,
+        reason: stage.name);
+      expect(canCreateTransfusionRequest(stage, serverRecord:false), isFalse);
+    }
+    for (final stage in [CaseStage.discharged, CaseStage.notAdmitted]) {
+      expect(canCreateTransfusionRequest(stage, serverRecord:true), isFalse);
+    }
+  });
   test('envoi déclaré change seulement les états de transmission initiaux', () {
     expect(transfusionTransmissionStatus('Brouillon', false), 'Brouillon');
     expect(transfusionTransmissionStatus('Brouillon', true), 'Transmise');
