@@ -31,7 +31,17 @@ class TransfusionRequest {
   String get updatedAt => row['updated_at'] as String;
   String get createdAt => row['created_at'] as String;
   Map<String, dynamic> get details => Map<String, dynamic>.from(row['details'] as Map);
+  bool get documentsVerified => details['documentsVerified'] == true;
+  bool get requestSent => details['requestSent'] == true;
   List<String> get warnings => transfusionWarnings(product, details);
+}
+
+/// Les deux étapes administratives sont indépendantes. Un envoi déclaré
+/// reste traçable même si des contrôles documentaires sont encore en attente.
+String transfusionTransmissionStatus(String status, bool sent) {
+  if (status == 'Brouillon' && sent) return 'Transmise';
+  if (status == 'Transmise' && !sent) return 'Brouillon';
+  return status;
 }
 
 /// Aide documentaire, PAS un avis de compatibilité ni une autorisation.
@@ -98,7 +108,8 @@ class TransfusionStore {
       required String status, required Map<String, dynamic> details, TransfusionRequest? previous}) async {
     final user = _user();
     final refs = await _refs(user);
-    final data = {'quantity': quantity, 'urgency': urgency, 'status': status, 'details': details};
+    final data = {'quantity': quantity, 'urgency': urgency,
+      'status': transfusionTransmissionStatus(status, details['requestSent'] == true), 'details': details};
     if (previous == null) {
       await _client.from('patient_transfusion_requests').insert({
         ...data, 'product': product, 'hospital_id': hospitalId, 'patient_ref': refs.first,
