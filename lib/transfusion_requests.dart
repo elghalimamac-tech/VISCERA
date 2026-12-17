@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'models.dart';
 
 const transfusionProducts = <String, String>{
   'CGR': 'CGR · Concentrés de globules rouges',
@@ -20,6 +21,11 @@ const transfusionDocuments = <String, String>{
   'navette': 'Fiche navette',
 };
 const bloodGroups = ['A+', 'A−', 'B+', 'B−', 'AB+', 'AB−', 'O+', 'O−'];
+
+/// Tous les stades du parcours clinique actif, y compris avant admission,
+/// au bloc et avant la sortie. Archives/exclusions : consultation seulement.
+bool canCreateTransfusionRequest(CaseStage stage, {required bool serverRecord}) =>
+  serverRecord && stage != CaseStage.discharged && stage != CaseStage.notAdmitted;
 
 class TransfusionRequest {
   const TransfusionRequest(this.row);
