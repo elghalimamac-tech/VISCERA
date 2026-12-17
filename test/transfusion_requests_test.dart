@@ -9,6 +9,24 @@ void main() {
     'rai':'Negative', 'raiRef':'LAB3', 'raiDate':'2026-12-15', 'raiReviewed':true,
   };
 
+  test('envoi déclaré change seulement les états de transmission initiaux', () {
+    expect(transfusionTransmissionStatus('Brouillon', false), 'Brouillon');
+    expect(transfusionTransmissionStatus('Brouillon', true), 'Transmise');
+    expect(transfusionTransmissionStatus('Transmise', false), 'Brouillon');
+    expect(transfusionTransmissionStatus('Transmise', true), 'Transmise');
+    expect(transfusionTransmissionStatus('Livree', false), 'Livree');
+    expect(transfusionTransmissionStatus('Annulee', true), 'Annulee');
+  });
+  test('attestations indépendantes des contrôles individuels', () {
+    final data = {'documentsVerified': true, 'requestSent': true};
+    final request = TransfusionRequest({'details': data});
+    expect(request.documentsVerified, isTrue);
+    expect(request.requestSent, isTrue);
+    expect(transfusionWarnings('CGR', request.details), isNotEmpty);
+    final unconfirmed = TransfusionRequest({'details': {}});
+    expect(unconfirmed.documentsVerified, isFalse);
+    expect(unconfirmed.requestSent, isFalse);
+  });
   test('une demande vide ne valide aucun contrôle', () {
     final warnings = transfusionWarnings('CGR', {});
     expect(warnings, hasLength(7));
