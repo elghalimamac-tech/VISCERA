@@ -65,6 +65,7 @@ create table viscera_private.transfusion_request_audit (
  actor uuid not null,
  snapshot jsonb not null
 );
+alter table viscera_private.transfusion_request_audit enable row level security;
 revoke all on viscera_private.transfusion_request_audit from public,anon,authenticated;
 create function viscera_private.transfusion_editor() returns trigger language plpgsql security invoker set search_path='' as $$
 begin
