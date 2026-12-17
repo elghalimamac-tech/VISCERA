@@ -15,8 +15,8 @@ class _TransfusionPageState extends State<TransfusionPage> {
   bool _loading = false;
   bool _failed = false;
   String _filter = 'Tous';
-  bool get _canEdit => !widget.patient.isArchived && !widget.patient.isOmitted &&
-      (widget.patient.fromManualAdmission || widget.patient.fromBlocProgram);
+  bool get _canEdit => canCreateTransfusionRequest(widget.patient.stage,
+      serverRecord: widget.patient.fromManualAdmission || widget.patient.fromBlocProgram);
 
   @override
   void initState() {
@@ -55,6 +55,8 @@ class _TransfusionPageState extends State<TransfusionPage> {
       ]),
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
         _Identity(patient: widget.patient),
+        if (!_canEdit) const Padding(padding: EdgeInsets.symmetric(vertical: 8),
+          child: Text('Dossier clos ou non admis : historique consultable uniquement.')),
         if (_loading) const LinearProgressIndicator(),
         if (_failed) ...[
           const SizedBox(height: 16),
