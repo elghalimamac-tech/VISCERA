@@ -1,6 +1,10 @@
 # Dossier transfusionnel VISCERA (prototype)
 
-Menu du dossier patient > Transfusion, ou raccourci dans la synthèse.
+Menu du dossier patient > Transfusion, raccourci dans la synthèse ou icône sang
+permanente dans l’en-tête, quelle que soit la rubrique. Création autorisée du
+patient programmé jusqu'à la préparation de sortie (pré-, per- et
+postopératoire), sans dépendre de l’admission physique ou du CRO. Les dossiers
+sortis et non admis restent consultables.
 Historique par séjour, classé par CGR, PFC, plaquettes et autre PSL. Chaque
 demande a ses propres informations de prescription, états et contrôles
 documentaires. Une demande correspond à un type de PSL. Une annulation reste
